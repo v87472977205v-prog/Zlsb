@@ -22,7 +22,7 @@
   #face { position: fixed; left: 50%; top: 50%; width: var(--s); height: var(--s);
     transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden;
     display: flex; align-items: center; justify-content: center; background: #000; }
-  #face::before { content: ""; position: absolute; inset: 2.5%; border-radius: 50%;
+  #face::before { content: ""; position: absolute; top: 2.5%; left: 2.5%; right: 2.5%; bottom: 2.5%; border-radius: 50%;
     border: 1px solid rgba(255,255,255,.07); pointer-events: none; }
 
   /* Большая кнопка */
@@ -76,7 +76,7 @@
   #gear svg { width: 70%; height: 70%; }
 
   /* Экран настроек */
-  #settings { position: absolute; inset: 0; z-index: 10; background: #000; overflow-y: auto;
+  #settings { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 10; background: #000; overflow-y: auto;
     padding: 18% 15% 35%; display: none; text-align: center; -webkit-user-select: text; user-select: text; }
   #settings.open { display: block; }
   #settings h2 { font-size: calc(var(--s) * .075); margin-bottom: 4%; font-weight: 600; }
@@ -96,7 +96,7 @@
   #settings .note { font-size: calc(var(--s) * .045); color: rgba(255,255,255,.55); margin-top: 4%; min-height: 1em; }
 
   /* Экран разрешения микрофона (при каждом запуске) */
-  #perm { position: absolute; inset: 0; z-index: 20; background: #000; display: none;
+  #perm { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: #000; display: none;
     flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 14%; }
   #perm.open { display: flex; }
   #permBtn { width: calc(var(--s) * .46); height: calc(var(--s) * .46); border-radius: 50%; border: none; color: #fff;
@@ -131,11 +131,26 @@
     <button id="permSkip">Пропустить</button>
   </div>
 
+  <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
+
   <div id="settings">
     <h2>Настройки</h2>
 
     <button id="sPerm" class="big">🎤 Разрешить микрофон</button>
     <div id="sPermNote" class="note"></div>
+
+    <label for="sInput">Как слушать вопрос</label>
+    <select id="sInput">
+      <option value="browser">🎙 Микрофон браузера</option>
+      <option value="speech">🗣 Распознавание Google</option>
+      <option value="system">📼 Диктофон часов</option>
+    </select>
+    <label for="sLang">Язык распознавания</label>
+    <select id="sLang">
+      <option value="ru-RU">Русский</option>
+      <option value="kk-KZ">Қазақша</option>
+      <option value="en-US">English</option>
+    </select>
 
     <label for="sKey">API-ключ Gemini</label>
     <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
@@ -206,123 +221,222 @@
 </div>
 
 <script>
-/* =====================================================================
-   НАСТРОЙКИ ПО УМОЛЧАНИЮ
-   Ключ вводится на экране настроек (⚙) или один раз через ссылку
-   ...?key=ВАШ_КЛЮЧ — он хранится только на устройстве.
-   ===================================================================== */
+(function() {
+  const fix = () => document.documentElement.style.setProperty("--s", Math.min(innerWidth, innerHeight) + "px");
+  try {
+    if (!(window.CSS && CSS.supports && CSS.supports("width", "min(1px, 2px)"))) {
+      fix();
+      addEventListener("resize", fix);
+    }
+  } catch (e) {
+  }
+  if (!window.AbortController) {
+    window.AbortController = function() {
+      const ls = [];
+      const sig = { aborted: false, addEventListener: (t, f) => ls.push(f), removeEventListener() {
+      } };
+      this.signal = sig;
+      this.abort = () => {
+        if (sig.aborted) return;
+        sig.aborted = true;
+        ls.forEach((f) => {
+          try {
+            f();
+          } catch (e) {
+          }
+        });
+      };
+    };
+  }
+  if (!navigator.mediaDevices && (navigator.webkitGetUserMedia || navigator.getUserMedia)) {
+    const old = (navigator.webkitGetUserMedia || navigator.getUserMedia).bind(navigator);
+    navigator.mediaDevices = { getUserMedia: (c) => new Promise((ok, no) => old(c, ok, no)) };
+  }
+})();
+function blobBytes(blob) {
+  if (blob.arrayBuffer) return blob.arrayBuffer();
+  return new Promise((ok, no) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(fr.result);
+    fr.onerror = () => no(fr.error);
+    fr.readAsArrayBuffer(blob);
+  });
+}
+function decodeAudio(c, ab) {
+  return new Promise((ok, no) => {
+    const p = c.decodeAudioData(ab, ok, no);
+    if (p && p.then) p.then(ok, no);
+  });
+}
 const CONFIG = {
-  API_KEY: "",                               // ← можно вставить ключ сюда (только если сайт не публичный!)
-  MODE: "fast",                               // fast = быстро, smart = умнее
-  TTS_MODEL: "gemini-3.8-flash-lite-tts",     // модель озвучки
-  VOICE: "Kore",                              // голос озвучки
-  GOOGLE_SEARCH: false,                       // искать в Google (погода, новости и т.п.)
-  BROWSER_TTS: false,                         // true = встроенный голос браузера (мгновенно, но проще звучит)
-  SHOW_TEXT: false,                           // показывать текст ответа на экране
-  MAX_RECORD_SEC: 20,                         // макс. длина вопроса
-  SILENCE_MS: 1300,                           // пауза, после которой запись останавливается сама
-  NO_SPEECH_MS: 8000,                         // если голос не распознан — всё равно отправить
-  HISTORY_TURNS: 6,                           // сколько прошлых вопросов помнить
-  HISTORY_TTL_MIN: 10,                        // через сколько минут тишины диалог начинается заново
+  API_KEY: "",
+  // ← можно вставить ключ сюда (только если сайт не публичный!)
+  MODE: "fast",
+  // fast = быстро, smart = умнее
+  TTS_MODEL: "gemini-3.8-flash-lite-tts",
+  // модель озвучки
+  VOICE: "Kore",
+  // голос озвучки
+  GOOGLE_SEARCH: false,
+  // искать в Google (погода, новости и т.п.)
+  BROWSER_TTS: false,
+  // true = встроенный голос браузера (мгновенно, но проще звучит)
+  SHOW_TEXT: false,
+  // показывать текст ответа на экране
+  MAX_RECORD_SEC: 20,
+  // макс. длина вопроса
+  SILENCE_MS: 1300,
+  // пауза, после которой запись останавливается сама
+  NO_SPEECH_MS: 8e3,
+  // если голос не распознан — всё равно отправить
+  HISTORY_TURNS: 6,
+  // сколько прошлых вопросов помнить
+  HISTORY_TTL_MIN: 10
+  // через сколько минут тишины диалог начинается заново
 };
 const MODES = {
-  fast:  { model: "gemini-3.5-flash-lite", think: "minimal" },
-  smart: { model: "gemini-4-hydrogen",     think: "low" },
+  fast: { model: "gemini-3.5-flash-lite", think: "minimal" },
+  smart: { model: "gemini-4-hydrogen", think: "low" }
 };
-const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]; // запасные модели голоса
+const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const LS_KEY = "gemini_watch_settings_v2";
-
-/* ---------- Настройки ---------- */
 const S = (() => {
-  const def = { apiKey: CONFIG.API_KEY, mode: CONFIG.MODE, model: MODES[CONFIG.MODE].model, think: MODES[CONFIG.MODE].think,
-    ttsModel: CONFIG.TTS_MODEL, voice: CONFIG.VOICE, search: CONFIG.GOOGLE_SEARCH,
-    browserTts: CONFIG.BROWSER_TTS, showText: CONFIG.SHOW_TEXT, sens: "high", micProc: true, recMethod: "recorder", ttsSplit: false };
+  const def = {
+    apiKey: CONFIG.API_KEY,
+    mode: CONFIG.MODE,
+    model: MODES[CONFIG.MODE].model,
+    think: MODES[CONFIG.MODE].think,
+    ttsModel: CONFIG.TTS_MODEL,
+    voice: CONFIG.VOICE,
+    search: CONFIG.GOOGLE_SEARCH,
+    browserTts: CONFIG.BROWSER_TTS,
+    showText: CONFIG.SHOW_TEXT,
+    sens: "high",
+    micProc: true,
+    recMethod: "recorder",
+    ttsSplit: false,
+    lang: "ru-RU",
+    // на маленьком экране часов по умолчанию — распознавание Google (надёжнее старых микрофонов)
+    input: Math.min(screen.width, screen.height) < 330 && (window.SpeechRecognition || window.webkitSpeechRecognition) ? "speech" : "browser"
+  };
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) {}
-  if (!saved) { // перенос ключа и голоса из прошлой версии
-    try { const old = JSON.parse(localStorage.getItem("gemini_watch_settings_v1") || "{}");
-      saved = { apiKey: old.apiKey, voice: old.voice, ttsModel: old.ttsModel, search: old.search,
-                browserTts: old.browserTts, showText: old.showText };
-      Object.keys(saved).forEach(k => saved[k] === undefined && delete saved[k]);
-    } catch (e) { saved = {}; }
+  try {
+    saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+  } catch (e) {
+  }
+  if (!saved) {
+    try {
+      const old = JSON.parse(localStorage.getItem("gemini_watch_settings_v1") || "{}");
+      saved = {
+        apiKey: old.apiKey,
+        voice: old.voice,
+        ttsModel: old.ttsModel,
+        search: old.search,
+        browserTts: old.browserTts,
+        showText: old.showText
+      };
+      Object.keys(saved).forEach((k) => saved[k] === void 0 && delete saved[k]);
+    } catch (e) {
+      saved = {};
+    }
   }
   const s = Object.assign(def, saved);
   if (!s.apiKey && CONFIG.API_KEY) s.apiKey = CONFIG.API_KEY;
   return s;
 })();
 const saveSettings = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
-
-(() => { // ключ из адреса ?key=...
+(() => {
   const k = new URLSearchParams(location.search).get("key");
-  if (k) { S.apiKey = k.trim(); saveSettings(); window.history.replaceState(null, "", location.pathname); }
+  if (k) {
+    S.apiKey = k.trim();
+    saveSettings();
+    window.history.replaceState(null, "", location.pathname);
+  }
 })();
-
-/* ---------- Элементы и состояние ---------- */
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const btn = $("btn"), icon = $("icon"), statusEl = $("status"), ring = $("ring");
 const ICONS = {
   mic: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>',
   stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',
   dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle class="dot" cx="5" cy="12" r="2.4"/><circle class="dot" cx="12" cy="12" r="2.4"/><circle class="dot" cx="19" cy="12" r="2.4"/></svg>',
-  wave: '<svg viewBox="0 0 24 24" fill="currentColor"><rect class="bar" x="2" y="8" width="2.6" height="8" rx="1.3"/><rect class="bar" x="6.6" y="5" width="2.6" height="14" rx="1.3"/><rect class="bar" x="11.2" y="3" width="2.6" height="18" rx="1.3"/><rect class="bar" x="15.8" y="5" width="2.6" height="14" rx="1.3"/><rect class="bar" x="20.4" y="8" width="2.6" height="8" rx="1.3"/></svg>',
+  wave: '<svg viewBox="0 0 24 24" fill="currentColor"><rect class="bar" x="2" y="8" width="2.6" height="8" rx="1.3"/><rect class="bar" x="6.6" y="5" width="2.6" height="14" rx="1.3"/><rect class="bar" x="11.2" y="3" width="2.6" height="18" rx="1.3"/><rect class="bar" x="15.8" y="5" width="2.6" height="14" rx="1.3"/><rect class="bar" x="20.4" y="8" width="2.6" height="8" rx="1.3"/></svg>'
 };
 const STATE_ICON = { idle: "mic", error: "mic", listening: "stop", thinking: "dots", speaking: "wave" };
 let state = "idle";
-
 function setState(s, text) {
-  if (state !== s || !icon.innerHTML) { state = s; document.body.className = s; icon.innerHTML = ICONS[STATE_ICON[s]]; }
-  if (text !== undefined) statusEl.textContent = text;
+  if (state !== s || !icon.innerHTML) {
+    state = s;
+    document.body.className = s;
+    icon.innerHTML = ICONS[STATE_ICON[s]];
+  }
+  if (text !== void 0) statusEl.textContent = text;
 }
-function setLevel(v) { ring.style.transform = `scale(${1 + Math.min(v * 7, 0.45)})`; }
-function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
-const IDLE_TEXT = () => S.apiKey ? "Нажмите и спросите" : "Укажите API-ключ ⚙";
-
-/* ---------- Аудио ---------- */
+function setLevel(v) {
+  ring.style.transform = `scale(${1 + Math.min(v * 7, 0.45)})`;
+}
+function vibrate(ms) {
+  try {
+    navigator.vibrate && navigator.vibrate(ms);
+  } catch (e) {
+  }
+}
+const IDLE_TEXT = () => S.apiKey ? "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u0438 \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u0435" : "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 API-\u043A\u043B\u044E\u0447 \u2699";
 let ctx = null;
 function getCtx() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
   if (ctx.state === "suspended") ctx.resume();
   return ctx;
 }
-
 let rec = null, lastMicError = "", lastTiming = "", lastRecInfo = "", lastTtsInfo = "", lastQuestion = "", lastRecording = null;
-const SENS = { high: 0.004, normal: 0.008, low: 0.016 };
-
-// Открыть микрофон. proc=false — без обработки звука (на некоторых часах она глушит голос)
+const SENS = { high: 4e-3, normal: 8e-3, low: 0.016 };
 async function openMic(proc) {
-  const audio = proc
-    ? { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-    : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-  try { return await navigator.mediaDevices.getUserMedia({ audio }); }
-  catch (e) {
+  const audio = proc ? { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio });
+  } catch (e) {
     if (e.name === "OverconstrainedError" || e.name === "TypeError") return await navigator.mediaDevices.getUserMedia({ audio: true });
     throw e;
   }
 }
 function micErrorText(e) {
-  const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
-  if (e.name === "NotFoundError" || e.name === "OverconstrainedError") return "Микрофон не найден";
-  if (e.name === "NotReadableError") return "Микрофон занят другим приложением";
-  if (inFrame) return "Откройте в браузере, тут микрофон запрещён";
-  if (e.name === "NotAllowedError" || e.name === "SecurityError") return "Разрешите микрофон: 🔒 у адреса → Микрофон";
-  return "Нет доступа к микрофону";
+  const inFrame = (() => {
+    try {
+      return window.self !== window.top;
+    } catch (_) {
+      return true;
+    }
+  })();
+  if (e.name === "NotFoundError" || e.name === "OverconstrainedError") return "\u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D";
+  if (e.name === "NotReadableError") return "\u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0437\u0430\u043D\u044F\u0442 \u0434\u0440\u0443\u0433\u0438\u043C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435\u043C";
+  if (inFrame) return "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435, \u0442\u0443\u0442 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0437\u0430\u043F\u0440\u0435\u0449\u0451\u043D";
+  if (e.name === "NotAllowedError" || e.name === "SecurityError") return "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D: \u{1F512} \u0443 \u0430\u0434\u0440\u0435\u0441\u0430 \u2192 \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D";
+  return "\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430 \u043A \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D\u0443";
 }
 function pickMime() {
   for (const m of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4", "audio/aac"])
-    try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {}
+    try {
+      if (MediaRecorder.isTypeSupported(m)) return m;
+    } catch (e) {
+    }
   return "";
 }
-function peakOf(buf) { let p = 0; for (let i = 0; i < buf.length; i++) { const a = Math.abs(buf[i]); if (a > p) p = a; } return p; }
-
-/* Запись с микрофона.
-   MediaRecorder пишет звук «родным» способом устройства (надёжно на часах),
-   а WebAudio параллельно измеряет громкость, чтобы понять, когда вы замолчали. */
+function peakOf(buf) {
+  let p = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const a = Math.abs(buf[i]);
+    if (a > p) p = a;
+  }
+  return p;
+}
 async function createRecorder(onLevel, procOverride) {
-  const c = getCtx(); try { await c.resume(); } catch (e) {}
-  const proc = procOverride ?? (S.micProc !== false);
+  const c = getCtx();
+  try {
+    await c.resume();
+  } catch (e) {
+  }
+  const proc = procOverride != null ? procOverride : S.micProc !== false;
   const stream = await openMic(proc);
   const r = { method: "webaudio", proc, rate: c.sampleRate, chunks: [], peak: 0, frames: 0, mr: null, parts: [], mime: "audio/wav" };
   if (S.recMethod !== "webaudio" && typeof MediaRecorder !== "undefined") {
@@ -330,148 +444,388 @@ async function createRecorder(onLevel, procOverride) {
       const mt = pickMime();
       r.mr = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream);
       r.mime = r.mr.mimeType || mt || "audio/webm";
-      r.mr.ondataavailable = e => { if (e.data && e.data.size) r.parts.push(e.data); };
+      r.mr.ondataavailable = (e) => {
+        if (e.data && e.data.size) r.parts.push(e.data);
+      };
       r.mr.start(250);
       r.method = "recorder";
-    } catch (e) { r.mr = null; r.mime = "audio/wav"; }
+    } catch (e) {
+      r.mr = null;
+      r.mime = "audio/wav";
+    }
   }
   let source, sp, mute;
   try {
     source = c.createMediaStreamSource(stream);
     sp = c.createScriptProcessor(4096, 1, 1);
-    mute = c.createGain(); mute.gain.value = 0;
-    sp.onaudioprocess = e => {
+    mute = c.createGain();
+    mute.gain.value = 0;
+    sp.onaudioprocess = (e) => {
       const d = new Float32Array(e.inputBuffer.getChannelData(0));
-      let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
-      const p = peakOf(d); if (p > r.peak) r.peak = p;
+      let sum = 0;
+      for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+      const p = peakOf(d);
+      if (p > r.peak) r.peak = p;
       r.frames++;
       if (r.method === "webaudio") r.chunks.push(d);
       onLevel && onLevel(Math.sqrt(sum / d.length), r);
     };
-    source.connect(sp); sp.connect(mute); mute.connect(c.destination);
-  } catch (e) { console.warn("WebAudio недоступен", e); }
-
+    source.connect(sp);
+    sp.connect(mute);
+    mute.connect(c.destination);
+  } catch (e) {
+    console.warn("WebAudio \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D", e);
+  }
   r.stop = async () => {
     if (sp) sp.onaudioprocess = null;
-    try { source.disconnect(); sp.disconnect(); mute.disconnect(); } catch (e) {}
+    try {
+      source.disconnect();
+      sp.disconnect();
+      mute.disconnect();
+    } catch (e) {
+    }
     let blob = null;
     if (r.mr) {
       if (r.mr.state !== "inactive")
-        await new Promise(res => { r.mr.onstop = res; setTimeout(res, 2000); try { r.mr.stop(); } catch (e) { res(); } });
+        await new Promise((res) => {
+          r.mr.onstop = res;
+          setTimeout(res, 2e3);
+          try {
+            r.mr.stop();
+          } catch (e) {
+            res();
+          }
+        });
       blob = new Blob(r.parts, { type: r.mime });
     }
-    stream.getTracks().forEach(t => t.stop());
+    stream.getTracks().forEach((t) => t.stop());
     const out = { method: r.method, proc: r.proc, mime: r.mime, blob, rate: r.rate, pcm: null, peak: r.peak, livePeak: r.peak, frames: r.frames };
     if (blob) {
       if (blob.size) try {
-        const ab = await blob.arrayBuffer();
-        const buf = await c.decodeAudioData(ab);
-        out.pcm = new Float32Array(buf.getChannelData(0)); out.rate = buf.sampleRate; out.peak = peakOf(out.pcm);
-      } catch (e) { console.warn("не удалось раскодировать запись, отправлю как есть", e); out.pcm = null; }
+        const ab = await blobBytes(blob);
+        const buf = await decodeAudio(c, ab);
+        out.pcm = new Float32Array(buf.getChannelData(0));
+        out.rate = buf.sampleRate;
+        out.peak = peakOf(out.pcm);
+      } catch (e) {
+        console.warn("\u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0440\u0430\u0441\u043A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C, \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044E \u043A\u0430\u043A \u0435\u0441\u0442\u044C", e);
+        out.pcm = null;
+      }
     } else out.pcm = mergeChunks(r.chunks);
-    out.dur = out.pcm ? out.pcm.length / out.rate : (blob ? blob.size / 4000 : 0);
+    out.dur = out.pcm ? out.pcm.length / out.rate : blob ? blob.size / 4e3 : 0;
     return out;
   };
-  r.cancel = () => { r.stop().catch(() => {}); };
+  r.cancel = () => {
+    r.stop().catch(() => {
+    });
+  };
   return r;
 }
-
+function listenSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    setState("error", "\u041D\u0435\u0442 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F Google \u2014 \u2699 \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u043F\u043E\u0441\u043E\u0431");
+    return;
+  }
+  let sr;
+  try {
+    sr = new SR();
+  } catch (e) {
+    setState("error", "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u043B\u043E\u0441\u044C");
+    return;
+  }
+  sr.lang = S.lang || "ru-RU";
+  sr.interimResults = true;
+  sr.continuous = false;
+  sr.maxAlternatives = 1;
+  const L = { sr, final: "", interim: "", err: "", cancelled: false };
+  rec = L;
+  sr.onstart = () => {
+    if (rec === L) {
+      setState("listening", "\u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435\u2026");
+      vibrate(40);
+    }
+  };
+  sr.onsoundstart = () => setLevel(0.25);
+  sr.onspeechend = () => setLevel(0);
+  sr.onresult = (e) => {
+    let f = "", i = "";
+    for (let k = 0; k < e.results.length; k++) {
+      const t = e.results[k][0].transcript;
+      if (e.results[k].isFinal) f += t;
+      else i += t;
+    }
+    L.final = f;
+    L.interim = i;
+    if (rec === L) {
+      setState("listening", (f + i).trim() || "\u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435\u2026");
+      setLevel(0.2 + Math.random() * 0.2);
+    }
+  };
+  sr.onerror = (e) => {
+    L.err = e.error || "error";
+  };
+  sr.onend = () => {
+    setLevel(0);
+    if (L.cancelled) return;
+    if (rec === L) rec = null;
+    const q = (L.final || L.interim).trim();
+    lastRecInfo = "\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google (" + sr.lang + "): " + (q ? "\xAB" + q + "\xBB" : "\u043F\u0443\u0441\u0442\u043E") + (L.err ? ", \u043E\u0448\u0438\u0431\u043A\u0430 " + L.err : "");
+    if (!q) {
+      vibrate([80, 60, 80]);
+      setState("error", srError(L.err));
+      return;
+    }
+    lastRecording = null;
+    ask(q, "text");
+  };
+  setState("listening", "\u041F\u043E\u0434\u043E\u0436\u0434\u0438\u0442\u0435\u2026");
+  try {
+    sr.start();
+  } catch (e) {
+    rec = null;
+    setState("error", "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u0430\u043F\u0443\u0441\u0442\u0438\u043B\u043E\u0441\u044C");
+  }
+}
+function srError(e) {
+  return {
+    "no-speech": "\u041D\u0435 \u0441\u043B\u044B\u0448\u043D\u043E \u2014 \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435 \u0433\u0440\u043E\u043C\u0447\u0435",
+    "aborted": "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E",
+    "not-allowed": "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D (\u2699)",
+    "service-not-allowed": "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u2014 \u2699 \u0434\u0440\u0443\u0433\u043E\u0439 \u0441\u043F\u043E\u0441\u043E\u0431",
+    "network": "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044E \u043D\u0443\u0436\u0435\u043D \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442",
+    "audio-capture": "\u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D",
+    "language-not-supported": "\u042F\u0437\u044B\u043A \u043D\u0435 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u2699"
+  }[e] || (e ? "\u041E\u0448\u0438\u0431\u043A\u0430 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F: " + e : "\u041D\u0435 \u0440\u0430\u0441\u0441\u043B\u044B\u0448\u0430\u043B, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435");
+}
+function fileMime(f) {
+  const s = ((f.type || "") + " " + (f.name || "")).toLowerCase();
+  if (/mpeg|mp3/.test(s)) return "audio/mp3";
+  if (/aac/.test(s)) return "audio/aac";
+  if (/ogg|opus/.test(s)) return "audio/ogg";
+  if (/flac/.test(s)) return "audio/flac";
+  if (/wav/.test(s)) return "audio/wav";
+  if (/m4a|mp4/.test(s)) return "audio/mp4";
+  if (/webm/.test(s)) return "audio/webm";
+  if (/amr|3gp/.test(s)) return "audio/amr";
+  return f.type || "audio/mpeg";
+}
+function listenSystem() {
+  const inp = $("fileRec");
+  inp.value = "";
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) {
+      setState("idle", IDLE_TEXT());
+      return;
+    }
+    setState("thinking", "\u0414\u0443\u043C\u0430\u044E\u2026");
+    try {
+      const ab = await blobBytes(f);
+      let bytes, mime = "audio/wav";
+      try {
+        const buf = await decodeAudio(getCtx(), ab.slice(0));
+        let pcm = new Float32Array(buf.getChannelData(0));
+        pcm = trimSilence(normalize(pcm, peakOf(pcm)), buf.sampleRate);
+        bytes = encodeWav(downsample(pcm, buf.sampleRate, 16e3), 16e3);
+      } catch (e) {
+        bytes = new Uint8Array(ab);
+        mime = fileMime(f);
+      }
+      lastRecInfo = "\u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D: " + (f.type || f.name) + ", " + Math.round(f.size / 1024) + " \u041A\u0411, " + (mime === "audio/wav" ? "\u0440\u0430\u0441\u043A\u043E\u0434\u0438\u0440\u043E\u0432\u0430\u043D" : "\u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D \u043A\u0430\u043A " + mime);
+      lastRecording = { bytes, mime };
+      ask(bytes, mime);
+    } catch (e) {
+      console.error(e);
+      setState("error", "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u0437\u0430\u043F\u0438\u0441\u044C");
+    }
+  };
+  setState("idle", "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D\u2026");
+  const back = () => {
+    removeEventListener("focus", back);
+    setTimeout(() => {
+      if (state === "idle" && statusEl.textContent === "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D\u2026") setState("idle", IDLE_TEXT());
+    }, 1500);
+  };
+  addEventListener("focus", back);
+  inp.click();
+}
 async function startListening() {
-  if (!S.apiKey) { setState("error", "Нет API-ключа"); openSettings(); return; }
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    setState("error", "Откройте по https-ссылке (⚙ → Диагностика)"); return;
+  var _a;
+  if (!S.apiKey) {
+    setState("error", "\u041D\u0435\u0442 API-\u043A\u043B\u044E\u0447\u0430");
+    openSettings();
+    return;
+  }
+  if (S.input === "system") return listenSystem();
+  if (S.input === "speech") return listenSpeech();
+  if (!window.isSecureContext || !((_a = navigator.mediaDevices) == null ? void 0 : _a.getUserMedia)) {
+    setState("error", "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043F\u043E https-\u0441\u0441\u044B\u043B\u043A\u0435 (\u2699 \u2192 \u0414\u0438\u0430\u0433\u043D\u043E\u0441\u0442\u0438\u043A\u0430)");
+    return;
   }
   getCtx();
-  setState("listening", "Подождите…");
+  setState("listening", "\u041F\u043E\u0434\u043E\u0436\u0434\u0438\u0442\u0435\u2026");
   const L = { rec: null, start: 0, lastVoice: 0, heard: false, loudRun: 0, noise: 1, calib: 0, retried: false, deaf: false };
   rec = L;
-  const begin = async procOverride => {
+  const begin = async (procOverride) => {
     let r;
-    try { r = await createRecorder((rms, rr) => onLevel(rms, rr), procOverride); }
-    catch (e) { if (rec === L) rec = null; lastMicError = e.name + ": " + (e.message || ""); setState("error", micErrorText(e)); return; }
-    if (rec !== L) { r.cancel(); return; }
-    L.rec = r; L.start = performance.now(); L.heard = false; L.loudRun = 0; L.noise = 1; L.calib = 0;
-    setState("listening", "Говорите…");
+    try {
+      r = await createRecorder((rms, rr) => onLevel(rms, rr), procOverride);
+    } catch (e) {
+      if (rec === L) rec = null;
+      lastMicError = e.name + ": " + (e.message || "");
+      setState("error", micErrorText(e));
+      return;
+    }
+    if (rec !== L) {
+      r.cancel();
+      return;
+    }
+    L.rec = r;
+    L.start = performance.now();
+    L.heard = false;
+    L.loudRun = 0;
+    L.noise = 1;
+    L.calib = 0;
+    setState("listening", "\u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435\u2026");
     vibrate(40);
-    // если WebAudio вообще не присылает звук — работаем без автостопа
-    setTimeout(() => { if (rec === L && L.rec === r && !r.frames) { L.deaf = true; setState("listening", "Говорите, потом нажмите"); } }, 1500);
+    setTimeout(() => {
+      if (rec === L && L.rec === r && !r.frames) {
+        L.deaf = true;
+        setState("listening", "\u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435");
+      }
+    }, 1500);
   };
   const onLevel = (rms, r) => {
     if (rec !== L || L.rec !== r) return;
     const now = performance.now();
     setLevel(Math.min(1, rms * (S.sens === "high" ? 6 : 2)));
     if (r.peak === 0 && now - L.start > 1500) {
-      if (r.method === "webaudio" && !L.retried) {           // тишина → пробуем без обработки звука
-        L.retried = true; L.rec = null; r.cancel(); begin(!r.proc); return;
+      if (r.method === "webaudio" && !L.retried) {
+        L.retried = true;
+        L.rec = null;
+        r.cancel();
+        begin(!r.proc);
+        return;
       }
-      if (!L.deaf) { L.deaf = true; setState("listening", "Говорите, потом нажмите"); }
-      if (now - L.start > CONFIG.MAX_RECORD_SEC * 1000) stopListening(true);
+      if (!L.deaf) {
+        L.deaf = true;
+        setState("listening", "\u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435");
+      }
+      if (now - L.start > CONFIG.MAX_RECORD_SEC * 1e3) stopListening(true);
       return;
     }
-    // первые ~0.4 с — замер фонового шума
-    if (L.calib < 4) { L.calib++; L.noise = Math.min(L.noise, rms); return; }
+    if (L.calib < 4) {
+      L.calib++;
+      L.noise = Math.min(L.noise, rms);
+      return;
+    }
     const thr = Math.max(SENS[S.sens] || SENS.high, L.noise * 3);
-    if (rms > thr) { if (++L.loudRun >= 2) { L.heard = true; } L.lastVoice = now; }
-    else { L.loudRun = 0; if (!L.heard) L.noise = L.noise * 0.95 + rms * 0.05; }
-
+    if (rms > thr) {
+      if (++L.loudRun >= 2) {
+        L.heard = true;
+      }
+      L.lastVoice = now;
+    } else {
+      L.loudRun = 0;
+      if (!L.heard) L.noise = L.noise * 0.95 + rms * 0.05;
+    }
     if (L.heard && now - L.lastVoice > CONFIG.SILENCE_MS && now - L.start > 1500) stopListening(true);
     else if (!L.heard && now - L.start > CONFIG.NO_SPEECH_MS) stopListening(true);
-    else if (now - L.start > CONFIG.MAX_RECORD_SEC * 1000) stopListening(true);
+    else if (now - L.start > CONFIG.MAX_RECORD_SEC * 1e3) stopListening(true);
   };
   begin();
 }
-
 async function stopListening(send) {
   if (!rec) return;
-  const L = rec; rec = null;
-  setLevel(0); vibrate(20);
-  if (!send || !L.rec) { if (L.rec) L.rec.cancel(); setState("idle", IDLE_TEXT()); return; }
-  setState("thinking", "Думаю…");
+  if (rec.sr) {
+    const L2 = rec;
+    if (send) {
+      try {
+        L2.sr.stop();
+      } catch (e) {
+      }
+      setState("listening", "\u0421\u0435\u043A\u0443\u043D\u0434\u0443\u2026");
+    } else {
+      L2.cancelled = true;
+      rec = null;
+      try {
+        L2.sr.abort();
+      } catch (e) {
+      }
+      setState("idle", IDLE_TEXT());
+    }
+    return;
+  }
+  const L = rec;
+  rec = null;
+  setLevel(0);
+  vibrate(20);
+  if (!send || !L.rec) {
+    if (L.rec) L.rec.cancel();
+    setState("idle", IDLE_TEXT());
+    return;
+  }
+  setState("thinking", "\u0414\u0443\u043C\u0430\u044E\u2026");
   let out;
-  try { out = await L.rec.stop(); }
-  catch (e) { console.error(e); setState("error", "Ошибка записи"); return; }
-  if (state !== "thinking" || rec) return; // пока обрабатывали — нажали «стоп»
-  lastRecInfo = `${out.dur.toFixed(1)} с, пик ${out.peak.toFixed(4)} (живой ${out.livePeak.toFixed(4)}), ${out.method}` +
-    `${out.blob ? " " + out.mime + " " + Math.round(out.blob.size / 1024) + " КБ" : ""}, ${out.rate} Гц, обработка ${out.proc ? "вкл" : "выкл"}, голос ${L.heard ? "найден" : "не найден"}`;
+  try {
+    out = await L.rec.stop();
+  } catch (e) {
+    console.error(e);
+    setState("error", "\u041E\u0448\u0438\u0431\u043A\u0430 \u0437\u0430\u043F\u0438\u0441\u0438");
+    return;
+  }
+  if (state !== "thinking" || rec) return;
+  lastRecInfo = `${out.dur.toFixed(1)} \u0441, \u043F\u0438\u043A ${out.peak.toFixed(4)} (\u0436\u0438\u0432\u043E\u0439 ${out.livePeak.toFixed(4)}), ${out.method}${out.blob ? " " + out.mime + " " + Math.round(out.blob.size / 1024) + " \u041A\u0411" : ""}, ${out.rate} \u0413\u0446, \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u043A\u0430 ${out.proc ? "\u0432\u043A\u043B" : "\u0432\u044B\u043A\u043B"}, \u0433\u043E\u043B\u043E\u0441 ${L.heard ? "\u043D\u0430\u0439\u0434\u0435\u043D" : "\u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D"}`;
   if (out.pcm) {
-    if (out.peak < 0.0008) {
-      setState("error", out.peak === 0 ? "Микрофон молчит: разрешите браузеру микрофон в настройках часов" : "Очень тихо — говорите ближе");
+    if (out.peak < 8e-4) {
+      setState("error", out.peak === 0 ? "\u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u043C\u043E\u043B\u0447\u0438\u0442. \u2699 \u2192 \u041A\u0430\u043A \u0441\u043B\u0443\u0448\u0430\u0442\u044C \u2192 \u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google" : "\u041E\u0447\u0435\u043D\u044C \u0442\u0438\u0445\u043E \u2014 \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435 \u0431\u043B\u0438\u0436\u0435");
       return;
     }
     let pcm = normalize(out.pcm, out.peak);
     pcm = trimSilence(pcm, out.rate);
-    if (pcm.length < out.rate * 0.3) { setState("idle", "Слишком коротко"); return; }
-    const wav = encodeWav(downsample(pcm, out.rate, 16000), 16000);
+    if (pcm.length < out.rate * 0.3) {
+      setState("idle", "\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043A\u043E\u0440\u043E\u0442\u043A\u043E");
+      return;
+    }
+    const wav = encodeWav(downsample(pcm, out.rate, 16e3), 16e3);
     lastRecording = { bytes: wav, mime: "audio/wav" };
     ask(wav, "audio/wav");
-  } else if (out.blob && out.blob.size > 2000) {
-    const bytes = new Uint8Array(await out.blob.arrayBuffer());
+  } else if (out.blob && out.blob.size > 2e3) {
+    const bytes = new Uint8Array(await blobBytes(out.blob));
     const mime = (out.mime || "audio/webm").split(";")[0];
     lastRecording = { bytes, mime };
     ask(bytes, mime);
-  } else setState("error", "Пустая запись — ⚙ → Способ записи");
+  } else setState("error", "\u041F\u0443\u0441\u0442\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u2014 \u2699 \u2192 \u0421\u043F\u043E\u0441\u043E\u0431 \u0437\u0430\u043F\u0438\u0441\u0438");
 }
-
-// Усиливаем тихую запись (микрофоны часов часто очень тихие)
 function normalize(buf, peak) {
   const g = Math.min(30, 0.9 / Math.max(peak, 1e-6));
   if (g <= 1.2) return buf;
   for (let i = 0; i < buf.length; i++) buf[i] *= g;
   return buf;
 }
-
 function mergeChunks(chunks) {
   const len = chunks.reduce((a, c) => a + c.length, 0), out = new Float32Array(len);
-  let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
+  let o = 0;
+  for (const c of chunks) {
+    out.set(c, o);
+    o += c.length;
+  }
   return out;
 }
-// Обрезаем тишину в начале и в конце — меньше данных отправлять
 function trimSilence(buf, rate) {
   const win = Math.floor(rate * 0.02), thr = 0.01;
-  const loud = i => { let s = 0; for (let j = i; j < i + win && j < buf.length; j++) s += buf[j] * buf[j]; return Math.sqrt(s / win) > thr; };
-  let a = 0; while (a < buf.length - win && !loud(a)) a += win;
-  let b = buf.length - win; while (b > a && !loud(b)) b -= win;
-  a = Math.max(0, a - Math.floor(rate * 0.2)); b = Math.min(buf.length, b + win + Math.floor(rate * 0.3));
+  const loud = (i) => {
+    let s = 0;
+    for (let j = i; j < i + win && j < buf.length; j++) s += buf[j] * buf[j];
+    return Math.sqrt(s / win) > thr;
+  };
+  let a = 0;
+  while (a < buf.length - win && !loud(a)) a += win;
+  let b = buf.length - win;
+  while (b > a && !loud(b)) b -= win;
+  a = Math.max(0, a - Math.floor(rate * 0.2));
+  b = Math.min(buf.length, b + win + Math.floor(rate * 0.3));
   return b > a ? buf.subarray(a, b) : buf;
 }
 function downsample(buf, from, to) {
@@ -479,18 +833,30 @@ function downsample(buf, from, to) {
   const ratio = from / to, len = Math.floor(buf.length / ratio), out = new Float32Array(len);
   for (let i = 0; i < len; i++) {
     const a = Math.floor(i * ratio), b = Math.min(Math.floor((i + 1) * ratio), buf.length);
-    let s = 0; for (let j = a; j < b; j++) s += buf[j];
+    let s = 0;
+    for (let j = a; j < b; j++) s += buf[j];
     out[i] = b > a ? s / (b - a) : 0;
   }
   return out;
 }
 function wavHeader(dataLen, rate) {
   const b = new ArrayBuffer(44), v = new DataView(b);
-  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, "RIFF"); v.setUint32(4, 36 + dataLen, true); w(8, "WAVE"); w(12, "fmt ");
-  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  w(36, "data"); v.setUint32(40, dataLen, true);
+  const w = (o, s) => {
+    for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
+  };
+  w(0, "RIFF");
+  v.setUint32(4, 36 + dataLen, true);
+  w(8, "WAVE");
+  w(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  w(36, "data");
+  v.setUint32(40, dataLen, true);
   return new Uint8Array(b);
 }
 function encodeWav(samples, rate) {
@@ -499,17 +865,19 @@ function encodeWav(samples, rate) {
   const v = new DataView(out.buffer);
   for (let i = 0, o = 44; i < samples.length; i++, o += 2) {
     const s = Math.max(-1, Math.min(1, samples[i]));
-    v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    v.setInt16(o, s < 0 ? s * 32768 : s * 32767, true);
   }
   return out;
 }
 function pcm16ToWav(bytes, rate) {
   const out = new Uint8Array(44 + bytes.length);
-  out.set(wavHeader(bytes.length, rate), 0); out.set(bytes, 44);
+  out.set(wavHeader(bytes.length, rate), 0);
+  out.set(bytes, 44);
   return out;
 }
 function toB64(bytes) {
-  let s = ""; const CH = 0x8000;
+  let s = "";
+  const CH = 32768;
   for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
   return btoa(s);
 }
@@ -518,93 +886,117 @@ function fromB64(b64) {
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
 }
-
-/* ---------- Диалог (короткая память) ---------- */
 const dialog = { turns: [], last: 0 };
 function pushTurn(q, a) {
-  dialog.turns.push({ q, a }); dialog.last = Date.now();
+  dialog.turns.push({ q, a });
+  dialog.last = Date.now();
   while (dialog.turns.length > CONFIG.HISTORY_TURNS) dialog.turns.shift();
 }
-function resetDialog(msg) { dialog.turns = []; vibrate([40, 60, 40]); setState("idle", msg || "Новый диалог"); }
-
-/* ---------- Gemini: запросы ---------- */
+function resetDialog(msg) {
+  dialog.turns = [];
+  vibrate([40, 60, 40]);
+  setState("idle", msg || "\u041D\u043E\u0432\u044B\u0439 \u0434\u0438\u0430\u043B\u043E\u0433");
+}
 function systemPrompt() {
-  const now = new Date().toLocaleString("ru-RU", { dateStyle: "full", timeStyle: "short" });
+  const now = (/* @__PURE__ */ new Date()).toLocaleString("ru-RU", { dateStyle: "full", timeStyle: "short" });
   return [
-    "Ты — голосовой ассистент на умных часах. Пользователь задаёт вопрос голосом (аудио во вложении).",
-    "Ответ будет сразу озвучен синтезатором речи, поэтому:",
-    "— отвечай на том же языке, на котором задан вопрос;",
-    "— начинай сразу с сути, первое предложение короткое;",
-    "— обычно 1–3 предложения, если пользователь сам не просит подробнее;",
-    "— без markdown, списков, эмодзи, ссылок и спецсимволов, только живая разговорная речь;",
-    "— числа, единицы и сокращения пиши так, как их удобно произносить вслух.",
-    "Если вопрос не расслышан или в записи нет речи — коротко попроси повторить.",
-    "В самом конце, отдельной последней строкой, напиши: ВОПРОС: <дословно распознанный вопрос пользователя>.",
-    `Сейчас: ${now}.`,
+    "\u0422\u044B \u2014 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u0430\u0441\u0441\u0438\u0441\u0442\u0435\u043D\u0442 \u043D\u0430 \u0443\u043C\u043D\u044B\u0445 \u0447\u0430\u0441\u0430\u0445. \u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0437\u0430\u0434\u0430\u0451\u0442 \u0432\u043E\u043F\u0440\u043E\u0441 \u0433\u043E\u043B\u043E\u0441\u043E\u043C (\u0430\u0443\u0434\u0438\u043E \u0432\u043E \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0438).",
+    "\u041E\u0442\u0432\u0435\u0442 \u0431\u0443\u0434\u0435\u0442 \u0441\u0440\u0430\u0437\u0443 \u043E\u0437\u0432\u0443\u0447\u0435\u043D \u0441\u0438\u043D\u0442\u0435\u0437\u0430\u0442\u043E\u0440\u043E\u043C \u0440\u0435\u0447\u0438, \u043F\u043E\u044D\u0442\u043E\u043C\u0443:",
+    "\u2014 \u043E\u0442\u0432\u0435\u0447\u0430\u0439 \u043D\u0430 \u0442\u043E\u043C \u0436\u0435 \u044F\u0437\u044B\u043A\u0435, \u043D\u0430 \u043A\u043E\u0442\u043E\u0440\u043E\u043C \u0437\u0430\u0434\u0430\u043D \u0432\u043E\u043F\u0440\u043E\u0441;",
+    "\u2014 \u043D\u0430\u0447\u0438\u043D\u0430\u0439 \u0441\u0440\u0430\u0437\u0443 \u0441 \u0441\u0443\u0442\u0438, \u043F\u0435\u0440\u0432\u043E\u0435 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u043A\u043E\u0440\u043E\u0442\u043A\u043E\u0435;",
+    "\u2014 \u043E\u0431\u044B\u0447\u043D\u043E 1\u20133 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u044F, \u0435\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0441\u0430\u043C \u043D\u0435 \u043F\u0440\u043E\u0441\u0438\u0442 \u043F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435;",
+    "\u2014 \u0431\u0435\u0437 markdown, \u0441\u043F\u0438\u0441\u043A\u043E\u0432, \u044D\u043C\u043E\u0434\u0437\u0438, \u0441\u0441\u044B\u043B\u043E\u043A \u0438 \u0441\u043F\u0435\u0446\u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432, \u0442\u043E\u043B\u044C\u043A\u043E \u0436\u0438\u0432\u0430\u044F \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u043D\u0430\u044F \u0440\u0435\u0447\u044C;",
+    "\u2014 \u0447\u0438\u0441\u043B\u0430, \u0435\u0434\u0438\u043D\u0438\u0446\u044B \u0438 \u0441\u043E\u043A\u0440\u0430\u0449\u0435\u043D\u0438\u044F \u043F\u0438\u0448\u0438 \u0442\u0430\u043A, \u043A\u0430\u043A \u0438\u0445 \u0443\u0434\u043E\u0431\u043D\u043E \u043F\u0440\u043E\u0438\u0437\u043D\u043E\u0441\u0438\u0442\u044C \u0432\u0441\u043B\u0443\u0445.",
+    "\u0415\u0441\u043B\u0438 \u0432\u043E\u043F\u0440\u043E\u0441 \u043D\u0435 \u0440\u0430\u0441\u0441\u043B\u044B\u0448\u0430\u043D \u0438\u043B\u0438 \u0432 \u0437\u0430\u043F\u0438\u0441\u0438 \u043D\u0435\u0442 \u0440\u0435\u0447\u0438 \u2014 \u043A\u043E\u0440\u043E\u0442\u043A\u043E \u043F\u043E\u043F\u0440\u043E\u0441\u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C.",
+    "\u0412 \u0441\u0430\u043C\u043E\u043C \u043A\u043E\u043D\u0446\u0435, \u043E\u0442\u0434\u0435\u043B\u044C\u043D\u043E\u0439 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0441\u0442\u0440\u043E\u043A\u043E\u0439, \u043D\u0430\u043F\u0438\u0448\u0438: \u0412\u041E\u041F\u0420\u041E\u0421: <\u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u043D\u043D\u044B\u0439 \u0432\u043E\u043F\u0440\u043E\u0441 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F>.",
+    `\u0421\u0435\u0439\u0447\u0430\u0441: ${now}.`
   ].join("\n");
 }
-
 function httpError(status, text) {
+  var _a;
   let msg = "HTTP " + status;
-  try { let j = JSON.parse(text); if (Array.isArray(j)) j = j[0]; msg = j?.error?.message || msg; } catch (e) {}
-  const e = new Error(msg); e.status = status; return e;
+  try {
+    let j = JSON.parse(text);
+    if (Array.isArray(j)) j = j[0];
+    msg = ((_a = j == null ? void 0 : j.error) == null ? void 0 : _a.message) || msg;
+  } catch (e2) {
+  }
+  const e = new Error(msg);
+  e.status = status;
+  return e;
 }
 async function post(url, body, signal) {
   try {
     return await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
-  } catch (e) { if (e.name === "AbortError") throw e; const er = new Error("network"); er.status = 0; throw er; }
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    const er = new Error("network");
+    er.status = 0;
+    throw er;
+  }
 }
-const rawText = res => (res?.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("");
-
+const rawText = (res) => {
+  var _a, _b, _c;
+  return (((_c = (_b = (_a = res == null ? void 0 : res.candidates) == null ? void 0 : _a[0]) == null ? void 0 : _b.content) == null ? void 0 : _c.parts) || []).filter((p) => p.text && !p.thought).map((p) => p.text).join("");
+};
 async function gemini(model, body, signal) {
   const r = await post(`${API}${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(S.apiKey)}`, body, signal);
   const t = await r.text();
   if (!r.ok) throw httpError(r.status, t);
   return JSON.parse(t);
 }
-
-// Потоковый ответ: текст приходит кусочками, onText вызывается для каждого
 async function geminiStream(model, body, signal, onText) {
   const r = await post(`${API}${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(S.apiKey)}`, body, signal);
   if (!r.ok) throw httpError(r.status, await r.text());
-  const handleLine = line => {
+  const handleLine = (line) => {
     line = line.trim();
     if (!line.startsWith("data:")) return;
     const d = line.slice(5).trim();
     if (!d || d === "[DONE]") return;
-    try { const t = rawText(JSON.parse(d)); if (t) onText(t); } catch (e) {}
+    try {
+      const t = rawText(JSON.parse(d));
+      if (t) onText(t);
+    } catch (e) {
+    }
   };
-  if (!r.body || !r.body.getReader) { (await r.text()).split("\n").forEach(handleLine); return; }
+  if (!r.body || !r.body.getReader) {
+    (await r.text()).split("\n").forEach(handleLine);
+    return;
+  }
   const reader = r.body.getReader(), dec = new TextDecoder();
   let buf = "";
-  for (;;) {
+  for (; ; ) {
     const { value, done } = await reader.read();
     if (done) break;
     buf += dec.decode(value, { stream: true });
-    let i; while ((i = buf.indexOf("\n")) >= 0) { handleLine(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      handleLine(buf.slice(0, i));
+      buf = buf.slice(i + 1);
+    }
   }
   if (buf) handleLine(buf);
 }
-
 function buildBody(audioB64, withThinking, mime) {
-  if (Date.now() - dialog.last > CONFIG.HISTORY_TTL_MIN * 60000) dialog.turns = [];
+  if (Date.now() - dialog.last > CONFIG.HISTORY_TTL_MIN * 6e4) dialog.turns = [];
   const contents = [];
   for (const t of dialog.turns) {
-    contents.push({ role: "user", parts: [{ text: t.q || "(вопрос голосом)" }] });
+    contents.push({ role: "user", parts: [{ text: t.q || "(\u0432\u043E\u043F\u0440\u043E\u0441 \u0433\u043E\u043B\u043E\u0441\u043E\u043C)" }] });
     contents.push({ role: "model", parts: [{ text: t.a }] });
   }
-  contents.push({ role: "user", parts: [
+  contents.push({ role: "user", parts: mime === "text" ? [{ text: "\u0412\u043E\u043F\u0440\u043E\u0441 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F (\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u043D \u0438\u0437 \u0440\u0435\u0447\u0438, \u0432\u043E\u0437\u043C\u043E\u0436\u043D\u044B \u043E\u0448\u0438\u0431\u043A\u0438 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F \u2014 \u043F\u043E\u0439\u043C\u0438 \u043F\u043E \u0441\u043C\u044B\u0441\u043B\u0443): " + audioB64 }] : [
     { inlineData: { mimeType: mime || "audio/wav", data: audioB64 } },
-    { text: "Голосовой вопрос во вложении. Ответь на него." },
-  ]});
-  const body = { systemInstruction: { parts: [{ text: systemPrompt() }] }, contents,
-                 generationConfig: { temperature: 0.7 } };
+    { text: "\u0413\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u0432\u043E\u043F\u0440\u043E\u0441 \u0432\u043E \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0438. \u041E\u0442\u0432\u0435\u0442\u044C \u043D\u0430 \u043D\u0435\u0433\u043E." }
+  ] });
+  const body = {
+    systemInstruction: { parts: [{ text: systemPrompt() }] },
+    contents,
+    generationConfig: { temperature: 0.7 }
+  };
   if (withThinking && S.think && S.think !== "auto") body.generationConfig.thinkingConfig = { thinkingLevel: S.think };
   if (S.search) body.tools = [{ googleSearch: {} }];
   return body;
 }
-
-// Пробуем модель → если не поддерживает уровень размышлений, без него → если модели нет, запасную
 async function streamAnswer(audioB64, signal, onText, mime) {
   const models = [...new Set([S.model, ...FALLBACK_MODELS].filter(Boolean))];
   let lastErr;
@@ -612,333 +1004,482 @@ async function streamAnswer(audioB64, signal, onText, mime) {
     for (const withThinking of [true, false]) {
       let got = false;
       try {
-        await geminiStream(m, buildBody(audioB64, withThinking, mime), signal, t => { got = true; onText(t); });
+        await geminiStream(m, buildBody(audioB64, withThinking, mime), signal, (t) => {
+          got = true;
+          onText(t);
+        });
         return;
       } catch (e) {
         lastErr = e;
         if (e.name === "AbortError" || got) throw e;
-        if (e.status === 400 && withThinking && /think/i.test(e.message)) continue;  // повтор без thinking
-        if ((e.status === 404 || e.status === 400) && !/api key/i.test(e.message)) break; // следующая модель
+        if (e.status === 400 && withThinking && /think/i.test(e.message)) continue;
+        if ((e.status === 404 || e.status === 400) && !/api key/i.test(e.message)) break;
         throw e;
       }
     }
   }
   throw lastErr;
 }
-
-/* ---------- Озвучка ---------- */
-function ttsErr(e) { return (e.status === 429 ? "лимит Gemini TTS исчерпан" : (e.status ? "HTTP " + e.status + " " : "") + (e.message || "")).slice(0, 120); }
+function ttsErr(e) {
+  return (e.status === 429 ? "\u043B\u0438\u043C\u0438\u0442 Gemini TTS \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D" : (e.status ? "HTTP " + e.status + " " : "") + (e.message || "")).slice(0, 120);
+}
 async function geminiTts(text, signal) {
-  const mk = voiceConfig => ({
+  var _a, _b, _c, _d;
+  const mk = (voiceConfig) => ({
     contents: [{ role: "user", parts: [{ text }] }],
-    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig } },
+    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig } }
   });
-  // основная модель голоса → запасная (у каждой свой лимит) → (снаружи) голос браузера
   const models = [...new Set([S.ttsModel, ...TTS_MODELS].filter(Boolean))];
   let res, lastErr;
   for (const m of models) {
     try {
-      try { res = await gemini(m, mk({ voice: S.voice }), signal); }
-      catch (e) {
+      try {
+        res = await gemini(m, mk({ voice: S.voice }), signal);
+      } catch (e) {
         if (e.name === "AbortError" || e.status !== 400) throw e;
         res = await gemini(m, mk({ prebuiltVoiceConfig: { voiceName: S.voice } }), signal);
       }
-      lastTtsInfo = "Gemini (" + m + ", " + S.voice + ")" + (lastErr ? "; до этого: " + ttsErr(lastErr) : "");
+      lastTtsInfo = "Gemini (" + m + ", " + S.voice + ")" + (lastErr ? "; \u0434\u043E \u044D\u0442\u043E\u0433\u043E: " + ttsErr(lastErr) : "");
       break;
     } catch (e) {
       if (e.name === "AbortError") throw e;
-      lastErr = e; res = null;
+      lastErr = e;
+      res = null;
       if (e.status === 0 || /api key/i.test(e.message)) break;
     }
   }
   if (!res) throw lastErr || new Error("TTS");
-  const part = (res.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
-  if (!part) throw new Error("TTS без аудио");
+  const part = (((_c = (_b = (_a = res.candidates) == null ? void 0 : _a[0]) == null ? void 0 : _b.content) == null ? void 0 : _c.parts) || []).find((p) => {
+    var _a2;
+    return (_a2 = p.inlineData) == null ? void 0 : _a2.data;
+  });
+  if (!part) throw new Error("TTS \u0431\u0435\u0437 \u0430\u0443\u0434\u0438\u043E");
   let bytes = fromB64(part.inlineData.data);
-  const isWav = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+  const isWav = bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70;
   if (!isWav) {
-    const rate = +((part.inlineData.mimeType || "").match(/rate=(\d+)/)?.[1] || 24000);
+    const rate = +(((_d = (part.inlineData.mimeType || "").match(/rate=(\d+)/)) == null ? void 0 : _d[1]) || 24e3);
     bytes = pcm16ToWav(bytes, rate);
   }
-  return await getCtx().decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  return await decodeAudio(getCtx(), bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 }
-
 function playBuffer(buf, signal, caption) {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     if (signal.aborted) return resolve();
     const c = getCtx(), src = c.createBufferSource(), an = c.createAnalyser();
-    an.fftSize = 512; src.buffer = buf; src.connect(an); an.connect(c.destination);
+    an.fftSize = 512;
+    src.buffer = buf;
+    src.connect(an);
+    an.connect(c.destination);
     let done = false;
-    const finish = () => { if (done) return; done = true; setLevel(0); resolve(); };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setLevel(0);
+      resolve();
+    };
     src.onended = finish;
-    signal.addEventListener("abort", () => { try { src.stop(); } catch (e) {} finish(); });
+    signal.addEventListener("abort", () => {
+      try {
+        src.stop();
+      } catch (e) {
+      }
+      finish();
+    });
     setState("speaking", caption);
     src.start();
     const data = new Uint8Array(an.fftSize);
     (function tick() {
       if (done) return;
       an.getByteTimeDomainData(data);
-      let s = 0; for (let i = 0; i < data.length; i++) { const d = (data[i] - 128) / 128; s += d * d; }
+      let s = 0;
+      for (let i = 0; i < data.length; i++) {
+        const d = (data[i] - 128) / 128;
+        s += d * d;
+      }
       setLevel(Math.sqrt(s / data.length));
       requestAnimationFrame(tick);
     })();
   });
 }
-
 function browserSpeak(text, signal, caption) {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     if (signal.aborted) return resolve();
-    if (!("speechSynthesis" in window)) { setState("error", "Нет синтеза речи"); return resolve(); }
+    if (!("speechSynthesis" in window)) {
+      setState("error", "\u041D\u0435\u0442 \u0441\u0438\u043D\u0442\u0435\u0437\u0430 \u0440\u0435\u0447\u0438");
+      return resolve();
+    }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = /[әғқңөұүһі]/i.test(text) ? "kk-KZ" : /[а-яё]/i.test(text) ? "ru-RU" : "en-US";
     u.rate = 1.05;
     u.onend = u.onerror = () => resolve();
-    signal.addEventListener("abort", () => { speechSynthesis.cancel(); resolve(); });
+    signal.addEventListener("abort", () => {
+      speechSynthesis.cancel();
+      resolve();
+    });
     setState("speaking", caption);
     speechSynthesis.speak(u);
   });
 }
-
-// Очередь озвучки: куски текста озвучиваются по порядку, следующий готовится, пока играет предыдущий
 function createSpeaker(signal, getCaption, onFirstSound) {
   const queue = [];
   let playing = false, ended = false, useBrowser = !!S.browserTts, first = true, resolveDone;
-  const done = new Promise(r => (resolveDone = r));
+  const done = new Promise((r) => resolveDone = r);
   signal.addEventListener("abort", () => resolveDone());
   function push(text) {
-    text = text.trim(); if (!text) return;
-    if (useBrowser) { if (S.browserTts) lastTtsInfo = "голос браузера (выбран в ⚙)"; queue.push(Promise.resolve({ text })); }
-    else queue.push(geminiTts(text, signal).then(buf => ({ buf, text })).catch(e => {
-      if (!signal.aborted) { console.warn("Gemini TTS не сработал → голос браузера:", e); useBrowser = true;
-        lastTtsInfo = "голос браузера, потому что Gemini TTS: " + ttsErr(e); }
+    text = text.trim();
+    if (!text) return;
+    if (useBrowser) {
+      if (S.browserTts) lastTtsInfo = "\u0433\u043E\u043B\u043E\u0441 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 (\u0432\u044B\u0431\u0440\u0430\u043D \u0432 \u2699)";
+      queue.push(Promise.resolve({ text }));
+    } else queue.push(geminiTts(text, signal).then((buf) => ({ buf, text })).catch((e) => {
+      if (!signal.aborted) {
+        console.warn("Gemini TTS \u043D\u0435 \u0441\u0440\u0430\u0431\u043E\u0442\u0430\u043B \u2192 \u0433\u043E\u043B\u043E\u0441 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430:", e);
+        useBrowser = true;
+        lastTtsInfo = "\u0433\u043E\u043B\u043E\u0441 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430, \u043F\u043E\u0442\u043E\u043C\u0443 \u0447\u0442\u043E Gemini TTS: " + ttsErr(e);
+      }
       return { text };
     }));
     pump();
   }
   async function pump() {
-    if (playing) return; playing = true;
+    if (playing) return;
+    playing = true;
     while (queue.length && !signal.aborted) {
       const item = await queue.shift();
       if (signal.aborted) break;
-      if (first) { first = false; onFirstSound && onFirstSound(); }
+      if (first) {
+        first = false;
+        onFirstSound && onFirstSound();
+      }
       if (item.buf) await playBuffer(item.buf, signal, getCaption());
       else await browserSpeak(item.text, signal, getCaption());
     }
     playing = false;
     if (ended && !queue.length) resolveDone();
   }
-  function end() { ended = true; if (!playing && !queue.length) resolveDone(); }
+  function end() {
+    ended = true;
+    if (!playing && !queue.length) resolveDone();
+  }
   return { push, end, done };
 }
-
 function cleanForSpeech(t) {
   return (t || "").replace(/[*_#`>|~]+/g, "").replace(/\[(.*?)\]\(.*?\)/g, "$1");
 }
 const Q_MARK = /\n?\s*(?:ВОПРОС|QUESTION)\s*:/i;
-
-/* ---------- Основной сценарий ---------- */
 let job = null;
 async function ask(wavBytes, mime) {
-  const ac = new AbortController(); job = ac;
+  const ac = new AbortController();
+  job = ac;
   const t0 = performance.now();
   let tText = 0, tSound = 0;
-  setState("thinking", "Думаю…");
+  setState("thinking", "\u0414\u0443\u043C\u0430\u044E\u2026");
   let full = "", spokenUpTo = 0, firstPushed = false;
-  const speakable = () => { const m = full.match(Q_MARK); return cleanForSpeech(m ? full.slice(0, m.index) : full); };
-  const speaker = createSpeaker(ac.signal, () => S.showText ? speakable() : "Отвечаю…", () => { tSound = performance.now(); });
-
+  const speakable = () => {
+    const m = full.match(Q_MARK);
+    return cleanForSpeech(m ? full.slice(0, m.index) : full);
+  };
+  const speaker = createSpeaker(ac.signal, () => S.showText ? speakable() : "\u041E\u0442\u0432\u0435\u0447\u0430\u044E\u2026", () => {
+    tSound = performance.now();
+  });
   try {
-    await streamAnswer(toB64(wavBytes), ac.signal, chunk => {
+    await streamAnswer(mime === "text" ? wavBytes : toB64(wavBytes), ac.signal, (chunk) => {
       if (!tText) tText = performance.now();
       full += chunk;
       if (!firstPushed && (S.ttsSplit || S.browserTts)) {
-        // первое предложение отправляем на озвучку сразу, не дожидаясь конца ответа
-        const sp = speakable();
-        const m = sp.match(/^\s*[\s\S]{10,}?[.!?…](?=\s)/);
-        if (m) { speaker.push(m[0]); spokenUpTo = m[0].length; firstPushed = true; }
+        const sp2 = speakable();
+        const m = sp2.match(/^\s*[\s\S]{10,}?[.!?…](?=\s)/);
+        if (m) {
+          speaker.push(m[0]);
+          spokenUpTo = m[0].length;
+          firstPushed = true;
+        }
       }
     }, mime);
     if (ac.signal.aborted) return;
     const sp = speakable(), answer = sp.trim();
     const qm = full.match(/(?:ВОПРОС|QUESTION)\s*:\s*(.*)\s*$/i);
-    if (!answer) throw new Error("Пустой ответ модели");
-    lastQuestion = qm ? qm[1].trim() : "(не распознан)";
+    if (!answer) throw new Error("\u041F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442 \u043C\u043E\u0434\u0435\u043B\u0438");
+    lastQuestion = qm ? qm[1].trim() : "(\u043D\u0435 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u043D)";
     pushTurn(qm ? qm[1].trim() : "", answer);
     speaker.push(sp.slice(spokenUpTo));
     speaker.end();
     await speaker.done;
     if (!ac.signal.aborted) {
-      lastTiming = `ответ начал приходить через ${((tText - t0) / 1000).toFixed(1)} с, первый звук через ${((tSound - t0) / 1000).toFixed(1)} с (${S.model}, ${S.think})`;
+      lastTiming = `\u043E\u0442\u0432\u0435\u0442 \u043D\u0430\u0447\u0430\u043B \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442\u044C \u0447\u0435\u0440\u0435\u0437 ${((tText - t0) / 1e3).toFixed(1)} \u0441, \u043F\u0435\u0440\u0432\u044B\u0439 \u0437\u0432\u0443\u043A \u0447\u0435\u0440\u0435\u0437 ${((tSound - t0) / 1e3).toFixed(1)} \u0441 (${S.model}, ${S.think})`;
       setState("idle", IDLE_TEXT());
     }
   } catch (e) {
     if (ac.signal.aborted || e.name === "AbortError") return;
-    ac.abort(); try { speechSynthesis.cancel(); } catch (_) {}
-    console.error(e); vibrate([80, 60, 80]);
+    ac.abort();
+    try {
+      speechSynthesis.cancel();
+    } catch (_) {
+    }
+    console.error(e);
+    vibrate([80, 60, 80]);
     setState("error", humanError(e));
-  } finally { if (job === ac) job = null; }
+  } finally {
+    if (job === ac) job = null;
+  }
 }
-
 function cancelAll() {
-  if (job) { job.abort(); job = null; }
-  try { speechSynthesis.cancel(); } catch (e) {}
-  setState("idle", "Остановлено");
+  if (job) {
+    job.abort();
+    job = null;
+  }
+  try {
+    speechSynthesis.cancel();
+  } catch (e) {
+  }
+  setState("idle", "\u041E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E");
 }
-
 function humanError(e) {
   const m = (e.message || "").toLowerCase();
-  if (e.status === 0) return "Нет интернета";
-  if (m.includes("api key") || m.includes("api_key")) return "Неверный API-ключ";
-  if (e.status === 429) return "Лимит запросов, подождите";
-  if (e.status === 403) return "Нет доступа (ключ/регион)";
-  if (e.status === 404) return "Модель не найдена ⚙";
-  if (e.status >= 500) return "Сервер Gemini занят";
-  return "Ошибка: " + (e.message || "").slice(0, 60);
+  if (e.status === 0) return "\u041D\u0435\u0442 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430";
+  if (m.includes("api key") || m.includes("api_key")) return "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0439 API-\u043A\u043B\u044E\u0447";
+  if (e.status === 429) return "\u041B\u0438\u043C\u0438\u0442 \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432, \u043F\u043E\u0434\u043E\u0436\u0434\u0438\u0442\u0435";
+  if (e.status === 403) return "\u041D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430 (\u043A\u043B\u044E\u0447/\u0440\u0435\u0433\u0438\u043E\u043D)";
+  if (e.status === 404) return "\u041C\u043E\u0434\u0435\u043B\u044C \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u0430 \u2699";
+  if (e.status >= 500) return "\u0421\u0435\u0440\u0432\u0435\u0440 Gemini \u0437\u0430\u043D\u044F\u0442";
+  return "\u041E\u0448\u0438\u0431\u043A\u0430: " + (e.message || "").slice(0, 60);
 }
-
-/* ---------- Кнопка: нажатие / долгое нажатие ---------- */
 let pressTimer = null, longPress = false;
 btn.addEventListener("pointerdown", () => {
   longPress = false;
   if (state === "idle" || state === "error")
-    pressTimer = setTimeout(() => { longPress = true; resetDialog(); }, 800);
+    pressTimer = setTimeout(() => {
+      longPress = true;
+      resetDialog();
+    }, 800);
 });
-btn.addEventListener("pointerup", () => { clearTimeout(pressTimer); if (!longPress) onTap(); });
-["pointerleave", "pointercancel"].forEach(ev => btn.addEventListener(ev, () => clearTimeout(pressTimer)));
-btn.addEventListener("contextmenu", e => e.preventDefault());
-document.addEventListener("keydown", e => {
+btn.addEventListener("pointerup", () => {
+  clearTimeout(pressTimer);
+  if (!longPress) onTap();
+});
+["pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, () => clearTimeout(pressTimer)));
+btn.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("keydown", (e) => {
   if ($("settings").classList.contains("open")) return;
-  if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); onTap(); }
+  if (e.code === "Space" || e.code === "Enter") {
+    e.preventDefault();
+    onTap();
+  }
 });
-
 function onTap() {
-  getCtx(); // разблокировать звук жестом пользователя
+  getCtx();
   if (state === "listening") return stopListening(true);
   if (state === "thinking" || state === "speaking") return cancelAll();
   startListening();
 }
-
-/* ---------- Экран настроек ---------- */
 function openSettings() {
-  $("sKey").value = S.apiKey || ""; $("sMode").value = S.mode || "custom";
-  $("sModel").value = S.model; $("sThink").value = S.think || "auto"; $("sTts").value = S.ttsModel;
-  $("sVoice").value = S.voice; $("sSearch").checked = !!S.search;
-  $("sBrowserTts").checked = !!S.browserTts; $("sShowText").checked = !!S.showText;
-  $("sSens").value = S.sens || "high"; $("sMicProc").checked = S.micProc !== false;
-  $("sRec").value = S.recMethod || "recorder"; $("sSplit").checked = !!S.ttsSplit;
-  const n = $("sNote"); n.textContent = ""; n.style.whiteSpace = ""; n.style.textAlign = "";
+  $("sKey").value = S.apiKey || "";
+  $("sMode").value = S.mode || "custom";
+  $("sModel").value = S.model;
+  $("sThink").value = S.think || "auto";
+  $("sTts").value = S.ttsModel;
+  $("sVoice").value = S.voice;
+  $("sSearch").checked = !!S.search;
+  $("sBrowserTts").checked = !!S.browserTts;
+  $("sShowText").checked = !!S.showText;
+  $("sSens").value = S.sens || "high";
+  $("sMicProc").checked = S.micProc !== false;
+  $("sRec").value = S.recMethod || "recorder";
+  $("sSplit").checked = !!S.ttsSplit;
+  $("sInput").value = S.input || "browser";
+  $("sLang").value = S.lang || "ru-RU";
+  const n = $("sNote");
+  n.textContent = "";
+  n.style.whiteSpace = "";
+  n.style.textAlign = "";
   $("sPermNote").textContent = "";
-  $("settings").classList.add("open"); $("settings").scrollTop = 0;
+  $("settings").classList.add("open");
+  $("settings").scrollTop = 0;
 }
-function closeSettings() { $("settings").classList.remove("open"); if (state === "idle" || state === "error") setState("idle", IDLE_TEXT()); }
-$("gear").onclick = () => { if (state === "listening") stopListening(false); openSettings(); };
-$("sShowKey").onchange = e => $("sKey").type = e.target.checked ? "text" : "password";
-$("sMode").onchange = e => { const m = MODES[e.target.value]; if (m) { $("sModel").value = m.model; $("sThink").value = m.think; } };
-["sModel", "sThink"].forEach(id => $(id).addEventListener("input", () => {
+function closeSettings() {
+  $("settings").classList.remove("open");
+  if (state === "idle" || state === "error") setState("idle", IDLE_TEXT());
+}
+$("gear").onclick = () => {
+  if (state === "listening") stopListening(false);
+  openSettings();
+};
+$("sShowKey").onchange = (e) => $("sKey").type = e.target.checked ? "text" : "password";
+$("sMode").onchange = (e) => {
+  const m = MODES[e.target.value];
+  if (m) {
+    $("sModel").value = m.model;
+    $("sThink").value = m.think;
+  }
+};
+["sModel", "sThink"].forEach((id) => $(id).addEventListener("input", () => {
   const m = MODES[$("sMode").value];
   if (m && ($("sModel").value !== m.model || $("sThink").value !== m.think)) $("sMode").value = "custom";
 }));
 $("sSave").onclick = () => {
-  S.apiKey = $("sKey").value.trim(); S.mode = $("sMode").value;
-  S.model = $("sModel").value.trim() || MODES.fast.model; S.think = $("sThink").value;
-  S.ttsModel = $("sTts").value.trim() || CONFIG.TTS_MODEL; S.voice = $("sVoice").value.trim() || CONFIG.VOICE;
-  S.search = $("sSearch").checked; S.browserTts = $("sBrowserTts").checked; S.showText = $("sShowText").checked;
-  S.sens = $("sSens").value; S.micProc = $("sMicProc").checked;
-  S.recMethod = $("sRec").value; S.ttsSplit = $("sSplit").checked;
-  saveSettings(); closeSettings();
+  S.apiKey = $("sKey").value.trim();
+  S.mode = $("sMode").value;
+  S.model = $("sModel").value.trim() || MODES.fast.model;
+  S.think = $("sThink").value;
+  S.ttsModel = $("sTts").value.trim() || CONFIG.TTS_MODEL;
+  S.voice = $("sVoice").value.trim() || CONFIG.VOICE;
+  S.search = $("sSearch").checked;
+  S.browserTts = $("sBrowserTts").checked;
+  S.showText = $("sShowText").checked;
+  S.sens = $("sSens").value;
+  S.micProc = $("sMicProc").checked;
+  S.recMethod = $("sRec").value;
+  S.ttsSplit = $("sSplit").checked;
+  S.input = $("sInput").value;
+  S.lang = $("sLang").value;
+  saveSettings();
+  closeSettings();
 };
 $("sClose").onclick = closeSettings;
-$("sReset").onclick = () => { closeSettings(); resetDialog(); };
+$("sReset").onclick = () => {
+  closeSettings();
+  resetDialog();
+};
 function playBytes(bytes, mime, note, label) {
   try {
     const a = new Audio(URL.createObjectURL(new Blob([bytes], { type: mime })));
-    a.onended = () => { note.textContent = note.textContent.replace("🔊 ", ""); };
-    note.textContent = "🔊 " + label; a.play().catch(e => { note.textContent = "Не удалось воспроизвести: " + e.message; });
-  } catch (e) { note.textContent = "Не удалось воспроизвести"; }
+    a.onended = () => {
+      note.textContent = note.textContent.replace("\u{1F50A} ", "");
+    };
+    note.textContent = "\u{1F50A} " + label;
+    a.play().catch((e) => {
+      note.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438: " + e.message;
+    });
+  } catch (e) {
+    note.textContent = "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438";
+  }
 }
 $("sPlay").onclick = () => {
-  const note = $("sNote"); note.style.whiteSpace = "pre-wrap"; note.style.textAlign = "center";
-  if (!lastRecording) { note.textContent = "Ещё не было вопросов"; return; }
-  playBytes(lastRecording.bytes, lastRecording.mime, note, "Так вас услышал Gemini.\nПонял как: " + (lastQuestion || "—"));
+  const note = $("sNote");
+  note.style.whiteSpace = "pre-wrap";
+  note.style.textAlign = "center";
+  if (!lastRecording) {
+    note.textContent = "\u0415\u0449\u0451 \u043D\u0435 \u0431\u044B\u043B\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432";
+    return;
+  }
+  playBytes(lastRecording.bytes, lastRecording.mime, note, "\u0422\u0430\u043A \u0432\u0430\u0441 \u0443\u0441\u043B\u044B\u0448\u0430\u043B Gemini.\n\u041F\u043E\u043D\u044F\u043B \u043A\u0430\u043A: " + (lastQuestion || "\u2014"));
 };
 $("sMic").onclick = async () => {
-  const note = $("sNote"); note.style.whiteSpace = "pre-wrap"; note.style.textAlign = "center";
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    note.textContent = "❌ Страница открыта не через https — браузер не даёт микрофон."; return;
+  var _a, _b, _c;
+  const note = $("sNote");
+  note.style.whiteSpace = "pre-wrap";
+  note.style.textAlign = "center";
+  if (!window.isSecureContext || !((_a = navigator.mediaDevices) == null ? void 0 : _a.getUserMedia)) {
+    note.textContent = "\u274C \u0421\u0442\u0440\u0430\u043D\u0438\u0446\u0430 \u043E\u0442\u043A\u0440\u044B\u0442\u0430 \u043D\u0435 \u0447\u0435\u0440\u0435\u0437 https \u2014 \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u0434\u0430\u0451\u0442 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D.";
+    return;
   }
-  // берём настройки прямо с экрана, без сохранения
   const keep = { micProc: S.micProc, recMethod: S.recMethod };
-  S.micProc = $("sMicProc").checked; S.recMethod = $("sRec").value;
-  note.textContent = "Включаю микрофон…";
+  S.micProc = $("sMicProc").checked;
+  S.recMethod = $("sRec").value;
+  note.textContent = "\u0412\u043A\u043B\u044E\u0447\u0430\u044E \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D\u2026";
   let r;
-  try { r = await createRecorder((rms, rr) => {
+  try {
+    r = await createRecorder((rms, rr) => {
       const bars = Math.min(10, Math.round(Math.sqrt(rms) * 40));
-      note.textContent = "Говорите 4 секунды…\nУровень: " + "▮".repeat(bars) + "▯".repeat(10 - bars) + "\nпик " + rr.peak.toFixed(4);
-    }); }
-  catch (e) { Object.assign(S, keep); lastMicError = e.name + ": " + (e.message || ""); note.textContent = "❌ " + micErrorText(e) + "\n" + lastMicError; return; }
+      note.textContent = "\u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435 4 \u0441\u0435\u043A\u0443\u043D\u0434\u044B\u2026\n\u0423\u0440\u043E\u0432\u0435\u043D\u044C: " + "\u25AE".repeat(bars) + "\u25AF".repeat(10 - bars) + "\n\u043F\u0438\u043A " + rr.peak.toFixed(4);
+    });
+  } catch (e) {
+    Object.assign(S, keep);
+    lastMicError = e.name + ": " + (e.message || "");
+    note.textContent = "\u274C " + micErrorText(e) + "\n" + lastMicError;
+    return;
+  }
   Object.assign(S, keep);
   vibrate(40);
-  note.textContent = "Говорите 4 секунды…";
-  await new Promise(res => setTimeout(res, 4000));
+  note.textContent = "\u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435 4 \u0441\u0435\u043A\u0443\u043D\u0434\u044B\u2026";
+  await new Promise((res) => setTimeout(res, 4e3));
   vibrate(20);
   const out = await r.stop();
   const peak = out.peak;
   let verdict;
-  if (!out.pcm && !out.blob?.size) verdict = "❌ Звук не поступает (браузер не отдаёт аудио)";
-  else if (out.pcm && peak === 0) verdict = "❌ Микрофон отдаёт тишину. Разрешите браузеру микрофон в настройках часов или выключите «Шумоподавление»";
-  else if (out.pcm && peak < 0.02) verdict = "⚠️ Очень тихо, но я усилю. Послушайте запись";
-  else verdict = "✅ Звук есть. Послушайте запись";
-  const info = `\nпик ${peak.toFixed(4)} (живой ${out.livePeak.toFixed(4)}), ${out.method}, ${out.rate} Гц, ${out.dur.toFixed(1)} с`;
+  if (!out.pcm && !((_b = out.blob) == null ? void 0 : _b.size)) verdict = "\u274C \u0417\u0432\u0443\u043A \u043D\u0435 \u043F\u043E\u0441\u0442\u0443\u043F\u0430\u0435\u0442 (\u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u043D\u0435 \u043E\u0442\u0434\u0430\u0451\u0442 \u0430\u0443\u0434\u0438\u043E)";
+  else if (out.pcm && peak === 0) verdict = "\u274C \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u043E\u0442\u0434\u0430\u0451\u0442 \u0442\u0438\u0448\u0438\u043D\u0443. \u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0443 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0447\u0430\u0441\u043E\u0432 \u0438\u043B\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \xAB\u0428\u0443\u043C\u043E\u043F\u043E\u0434\u0430\u0432\u043B\u0435\u043D\u0438\u0435\xBB";
+  else if (out.pcm && peak < 0.02) verdict = "\u26A0\uFE0F \u041E\u0447\u0435\u043D\u044C \u0442\u0438\u0445\u043E, \u043D\u043E \u044F \u0443\u0441\u0438\u043B\u044E. \u041F\u043E\u0441\u043B\u0443\u0448\u0430\u0439\u0442\u0435 \u0437\u0430\u043F\u0438\u0441\u044C";
+  else verdict = "\u2705 \u0417\u0432\u0443\u043A \u0435\u0441\u0442\u044C. \u041F\u043E\u0441\u043B\u0443\u0448\u0430\u0439\u0442\u0435 \u0437\u0430\u043F\u0438\u0441\u044C";
+  const info = `
+\u043F\u0438\u043A ${peak.toFixed(4)} (\u0436\u0438\u0432\u043E\u0439 ${out.livePeak.toFixed(4)}), ${out.method}, ${out.rate} \u0413\u0446, ${out.dur.toFixed(1)} \u0441`;
   let bytes = null, mime = out.mime.split(";")[0];
-  if (out.pcm && peak > 0) { bytes = encodeWav(downsample(normalize(out.pcm, peak), out.rate, 16000), 16000); mime = "audio/wav"; }
-  else if (out.blob?.size) bytes = new Uint8Array(await out.blob.arrayBuffer());
+  if (out.pcm && peak > 0) {
+    bytes = encodeWav(downsample(normalize(out.pcm, peak), out.rate, 16e3), 16e3);
+    mime = "audio/wav";
+  } else if ((_c = out.blob) == null ? void 0 : _c.size) bytes = new Uint8Array(await blobBytes(out.blob));
   if (bytes) playBytes(bytes, mime, note, verdict + info);
   else note.textContent = verdict + info;
 };
 $("sDiag").onclick = async () => {
-  let perm = "неизвестно";
-  try { perm = (await navigator.permissions.query({ name: "microphone" })).state; } catch (e) {}
-  const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+  let perm = "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u043E";
+  try {
+    perm = (await navigator.permissions.query({ name: "microphone" })).state;
+  } catch (e) {
+  }
+  const inFrame = (() => {
+    try {
+      return window.self !== window.top;
+    } catch (_) {
+      return true;
+    }
+  })();
   const n = $("sNote");
   n.textContent = [
-    "Адрес: " + location.protocol + "//" + (location.host || "(файл)"),
-    "Безопасный контекст: " + (window.isSecureContext ? "да" : "НЕТ"),
-    "Разрешение микрофона: " + perm,
-    "Во встроенном окне: " + (inFrame ? "ДА" : "нет"),
-    "Последняя ошибка: " + (lastMicError || "—"),
-    "Последняя запись: " + (lastRecInfo || "—"),
-    "Gemini понял вопрос как: " + (lastQuestion || "—"),
-    "Голос ответа: " + (lastTtsInfo || "—"),
-    "MediaRecorder: " + (typeof MediaRecorder !== "undefined" ? (pickMime() || "есть") : "нет"),
-    "Скорость: " + (lastTiming || "ещё не было вопросов"),
+    "\u0410\u0434\u0440\u0435\u0441: " + location.protocol + "//" + (location.host || "(\u0444\u0430\u0439\u043B)"),
+    "\u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u044B\u0439 \u043A\u043E\u043D\u0442\u0435\u043A\u0441\u0442: " + (window.isSecureContext ? "\u0434\u0430" : "\u041D\u0415\u0422"),
+    "\u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D\u0430: " + perm,
+    "\u0412\u043E \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u043E\u043C \u043E\u043A\u043D\u0435: " + (inFrame ? "\u0414\u0410" : "\u043D\u0435\u0442"),
+    "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u043E\u0448\u0438\u0431\u043A\u0430: " + (lastMicError || "\u2014"),
+    "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0437\u0430\u043F\u0438\u0441\u044C: " + (lastRecInfo || "\u2014"),
+    "Gemini \u043F\u043E\u043D\u044F\u043B \u0432\u043E\u043F\u0440\u043E\u0441 \u043A\u0430\u043A: " + (lastQuestion || "\u2014"),
+    "\u0413\u043E\u043B\u043E\u0441 \u043E\u0442\u0432\u0435\u0442\u0430: " + (lastTtsInfo || "\u2014"),
+    "\u0421\u043F\u043E\u0441\u043E\u0431: " + { browser: "\u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430", speech: "\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google", system: "\u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D" }[S.input || "browser"],
+    "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google: " + (window.SpeechRecognition || window.webkitSpeechRecognition ? "\u0435\u0441\u0442\u044C" : "\u041D\u0415\u0422"),
+    "\u0411\u0440\u0430\u0443\u0437\u0435\u0440: " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 140),
+    "MediaRecorder: " + (typeof MediaRecorder !== "undefined" ? pickMime() || "\u0435\u0441\u0442\u044C" : "\u043D\u0435\u0442"),
+    "\u0421\u043A\u043E\u0440\u043E\u0441\u0442\u044C: " + (lastTiming || "\u0435\u0449\u0451 \u043D\u0435 \u0431\u044B\u043B\u043E \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432")
   ].join("\n");
-  n.style.whiteSpace = "pre-wrap"; n.style.textAlign = "left";
+  n.style.whiteSpace = "pre-wrap";
+  n.style.textAlign = "left";
 };
 $("sTest").onclick = async () => {
-  const key = $("sKey").value.trim(); const note = $("sNote");
-  if (!key) { note.textContent = "Введите ключ"; return; }
-  note.textContent = "Проверяю…";
+  const key = $("sKey").value.trim();
+  const note = $("sNote");
+  if (!key) {
+    note.textContent = "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043B\u044E\u0447";
+    return;
+  }
+  note.textContent = "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u044E\u2026";
   try {
     const r = await fetch(`${API.replace(/models\/$/, "models")}?pageSize=1&key=${encodeURIComponent(key)}`);
-    note.textContent = r.ok ? "✅ Ключ работает" : `❌ Ошибка ${r.status}`;
-  } catch (e) { note.textContent = "❌ Нет интернета"; }
+    note.textContent = r.ok ? "\u2705 \u041A\u043B\u044E\u0447 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442" : `\u274C \u041E\u0448\u0438\u0431\u043A\u0430 ${r.status}`;
+  } catch (e) {
+    note.textContent = "\u274C \u041D\u0435\u0442 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430";
+  }
 };
-
-// Установка как приложение (Chrome / Android)
 let installEvt = null;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("sInstall").style.display = "block"; });
-$("sInstall").onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("sInstall").style.display = "none"; };
-
-
-/* ---------- Запрос микрофона при каждом запуске ---------- */
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvt = e;
+  $("sInstall").style.display = "block";
+});
+$("sInstall").onclick = async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  await installEvt.userChoice;
+  installEvt = null;
+  $("sInstall").style.display = "none";
+};
 let permBusy = false;
-const DENIED_HELP = "Доступ запрещён. Включите: настройки часов → Приложения → браузер → Разрешения → Микрофон (или 🔒 у адреса → Разрешения)";
+const DENIED_HELP = "\u0414\u043E\u0441\u0442\u0443\u043F \u0437\u0430\u043F\u0440\u0435\u0449\u0451\u043D. \u0412\u043A\u043B\u044E\u0447\u0438\u0442\u0435: \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0447\u0430\u0441\u043E\u0432 \u2192 \u041F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u2192 \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u2192 \u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u2192 \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D (\u0438\u043B\u0438 \u{1F512} \u0443 \u0430\u0434\u0440\u0435\u0441\u0430 \u2192 \u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F)";
 async function requestMic() {
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
-    return { ok: false, msg: "Откройте сайт по https-ссылке" };
+  var _a;
+  if (!window.isSecureContext || !((_a = navigator.mediaDevices) == null ? void 0 : _a.getUserMedia))
+    return { ok: false, msg: "\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0441\u0430\u0439\u0442 \u043F\u043E https-\u0441\u0441\u044B\u043B\u043A\u0435" };
   try {
     const s = await openMic(S.micProc !== false);
-    s.getTracks().forEach(t => t.stop());
+    s.getTracks().forEach((t) => t.stop());
     lastMicError = "";
     return { ok: true };
   } catch (e) {
@@ -949,40 +1490,55 @@ async function requestMic() {
   }
 }
 async function micPermState() {
-  try { return (await navigator.permissions.query({ name: "microphone" })).state; } catch (e) { return "unknown"; }
+  try {
+    return (await navigator.permissions.query({ name: "microphone" })).state;
+  } catch (e) {
+    return "unknown";
+  }
 }
 async function permAsk(fromTap) {
-  if (permBusy) return; permBusy = true;
+  if (permBusy) return;
+  permBusy = true;
   const P = $("perm"), T = $("permText");
   if (fromTap) getCtx();
-  P.classList.remove("bad"); T.textContent = "Ждём разрешения…";
+  P.classList.remove("bad");
+  T.textContent = "\u0416\u0434\u0451\u043C \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F\u2026";
   const r = await requestMic();
   permBusy = false;
   if (r.ok) {
-    T.textContent = "✓ Микрофон разрешён"; vibrate(40);
-    setTimeout(() => { P.classList.remove("open"); setState("idle", IDLE_TEXT()); }, 700);
-  } else if (fromTap || (r.denied && await micPermState() === "denied")) {
-    P.classList.add("bad"); T.textContent = r.msg;
-    $("permBtn").querySelector("span").innerHTML = "Попробовать<br>снова";
+    T.textContent = "\u2713 \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0440\u0430\u0437\u0440\u0435\u0448\u0451\u043D";
+    vibrate(40);
+    setTimeout(() => {
+      P.classList.remove("open");
+      setState("idle", IDLE_TEXT());
+    }, 700);
+  } else if (fromTap || r.denied && await micPermState() === "denied") {
+    P.classList.add("bad");
+    T.textContent = r.msg;
+    $("permBtn").querySelector("span").innerHTML = "\u041F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C<br>\u0441\u043D\u043E\u0432\u0430";
   } else {
-    T.textContent = "Нажмите, чтобы дать доступ к микрофону"; // браузер ждёт нажатия
+    T.textContent = "\u041D\u0430\u0436\u043C\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u0434\u0430\u0442\u044C \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D\u0443";
   }
 }
 $("permBtn").onclick = () => permAsk(true);
-$("permSkip").onclick = () => { $("perm").classList.remove("open"); setState("idle", IDLE_TEXT()); };
+$("permSkip").onclick = () => {
+  $("perm").classList.remove("open");
+  setState("idle", IDLE_TEXT());
+};
 $("sPerm").onclick = async () => {
-  const n = $("sPermNote"); n.style.color = ""; n.textContent = "Ждём разрешения…";
+  const n = $("sPermNote");
+  n.style.color = "";
+  n.textContent = "\u0416\u0434\u0451\u043C \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F\u2026";
   getCtx();
   const r = await requestMic();
-  n.textContent = r.ok ? "✓ Микрофон разрешён" : "❌ " + r.msg;
+  n.textContent = r.ok ? "\u2713 \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0440\u0430\u0437\u0440\u0435\u0448\u0451\u043D" : "\u274C " + r.msg;
   n.style.color = r.ok ? "#7ee2a0" : "#ff9a9a";
   if (r.ok) vibrate(40);
 };
-
 setState("idle", IDLE_TEXT());
 $("perm").classList.add("open");
-permAsk(false); // сразу просим разрешение; если браузер требует нажатия — ждём кнопку
+permAsk(false);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65c63dd8cd4340d',t:'MTc5NjU3MTYzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65c63dd8cd4340d',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65c82c05c5137d7',t:'MTc5NjU3MjkwMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65c82c05c5137d7',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
