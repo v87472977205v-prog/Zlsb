@@ -150,6 +150,14 @@
 
     <div class="chk"><input id="sSearch" type="checkbox"><span>Поиск Google</span></div>
     <div class="chk"><input id="sBrowserTts" type="checkbox"><span>Голос браузера</span></div>
+
+    <label for="sSens">Чувствительность микрофона</label>
+    <select id="sSens">
+      <option value="high">высокая (тихий микрофон, часы)</option>
+      <option value="normal">обычная</option>
+      <option value="low">низкая (шумно вокруг)</option>
+    </select>
+    <div class="chk"><input id="sMicProc" type="checkbox"><span>Шумоподавление</span></div>
     <div class="chk"><input id="sShowText" type="checkbox"><span>Показывать текст</span></div>
 
     <button id="sSave" class="primary">Сохранить</button>
@@ -196,7 +204,7 @@ const LS_KEY = "gemini_watch_settings_v2";
 const S = (() => {
   const def = { apiKey: CONFIG.API_KEY, mode: CONFIG.MODE, model: MODES[CONFIG.MODE].model, think: MODES[CONFIG.MODE].think,
     ttsModel: CONFIG.TTS_MODEL, voice: CONFIG.VOICE, search: CONFIG.GOOGLE_SEARCH,
-    browserTts: CONFIG.BROWSER_TTS, showText: CONFIG.SHOW_TEXT };
+    browserTts: CONFIG.BROWSER_TTS, showText: CONFIG.SHOW_TEXT, sens: "high", micProc: true };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(LS_KEY) || "null"); } catch (e) {}
   if (!saved) { // перенос ключа и голоса из прошлой версии
@@ -245,67 +253,112 @@ function getCtx() {
   return ctx;
 }
 
-let rec = null, lastMicError = "", lastTiming = "";
+let rec = null, lastMicError = "", lastTiming = "", lastRecInfo = "";
+const SENS = { high: 0.0025, normal: 0.006, low: 0.012 };
+
+// Открыть микрофон. proc=false — без обработки звука (на некоторых часах она глушит голос)
+async function openMic(proc) {
+  const audio = proc
+    ? { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    : { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  try { return await navigator.mediaDevices.getUserMedia({ audio }); }
+  catch (e) {
+    if (e.name === "OverconstrainedError" || e.name === "TypeError") return await navigator.mediaDevices.getUserMedia({ audio: true });
+    throw e;
+  }
+}
+function micErrorText(e) {
+  const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+  if (e.name === "NotFoundError" || e.name === "OverconstrainedError") return "Микрофон не найден";
+  if (e.name === "NotReadableError") return "Микрофон занят другим приложением";
+  if (inFrame) return "Откройте в браузере, тут микрофон запрещён";
+  if (e.name === "NotAllowedError" || e.name === "SecurityError") return "Разрешите микрофон: 🔒 у адреса → Микрофон";
+  return "Нет доступа к микрофону";
+}
+
+// Подключить обработчик звука к потоку; onChunk(float32, rms) вызывается ~10 раз в секунду
+function attachProcessor(stream, onChunk) {
+  const c = getCtx();
+  const source = c.createMediaStreamSource(stream);
+  const proc = c.createScriptProcessor(4096, 1, 1);
+  const mute = c.createGain(); mute.gain.value = 0;
+  proc.onaudioprocess = e => {
+    const d = e.inputBuffer.getChannelData(0);
+    let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+    onChunk(new Float32Array(d), Math.sqrt(sum / d.length));
+  };
+  source.connect(proc); proc.connect(mute); mute.connect(c.destination);
+  return () => {
+    proc.onaudioprocess = null;
+    try { source.disconnect(); proc.disconnect(); mute.disconnect(); } catch (e) {}
+    stream.getTracks().forEach(t => t.stop());
+  };
+}
+
 async function startListening() {
   if (!S.apiKey) { setState("error", "Нет API-ключа"); openSettings(); return; }
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     setState("error", "Откройте по https-ссылке (⚙ → Диагностика)"); return;
   }
   const c = getCtx();
+  try { await c.resume(); } catch (e) {}
   setState("listening", "Слушаю…");
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-    });
-  } catch (e) {
-    const inFrame = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
-    let msg = "Нет доступа к микрофону";
-    if (e.name === "NotFoundError" || e.name === "OverconstrainedError") msg = "Микрофон не найден";
-    else if (e.name === "NotReadableError") msg = "Микрофон занят другим приложением";
-    else if (inFrame) msg = "Откройте в браузере, тут микрофон запрещён";
-    else if (e.name === "NotAllowedError" || e.name === "SecurityError") msg = "Разрешите микрофон: 🔒 у адреса → Микрофон";
-    lastMicError = e.name + ": " + (e.message || "");
-    setState("error", msg); return;
-  }
-
-  const source = c.createMediaStreamSource(stream);
-  const proc = c.createScriptProcessor(4096, 1, 1);
-  const mute = c.createGain(); mute.gain.value = 0;
-  const r = { stream, source, proc, mute, chunks: [], rate: c.sampleRate,
-              start: performance.now(), lastVoice: 0, heard: false, noise: 0.008 };
-  proc.onaudioprocess = e => {
-    if (rec !== r) return;
-    const d = e.inputBuffer.getChannelData(0);
-    r.chunks.push(new Float32Array(d));
-    let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
-    const rms = Math.sqrt(sum / d.length);
-    setLevel(rms);
-    const now = performance.now();
-    const thr = Math.max(0.012, r.noise * 3);
-    if (rms > thr) { r.heard = true; r.lastVoice = now; }
-    else if (!r.heard) r.noise = r.noise * 0.9 + rms * 0.1;
-
-    if (r.heard && now - r.lastVoice > CONFIG.SILENCE_MS) stopListening(true);
-    else if (!r.heard && now - r.start > CONFIG.NO_SPEECH_MS) stopListening(false, "Не слышно вопроса");
-    else if (now - r.start > CONFIG.MAX_RECORD_SEC * 1000) stopListening(true);
-  };
-  source.connect(proc); proc.connect(mute); mute.connect(c.destination);
+  const r = { chunks: [], rate: c.sampleRate, start: performance.now(), lastVoice: 0, heard: false,
+              noise: 0.002, peak: 0, proc: S.micProc !== false, retried: false, detach: null };
   rec = r;
-  vibrate(30);
+  const begin = async () => {
+    let stream;
+    try { stream = await openMic(r.proc); }
+    catch (e) { if (rec === r) rec = null; lastMicError = e.name + ": " + (e.message || ""); setState("error", micErrorText(e)); return; }
+    if (rec !== r) { stream.getTracks().forEach(t => t.stop()); return; }
+    r.detach = attachProcessor(stream, (d, rms) => {
+      if (rec !== r) return;
+      r.chunks.push(d);
+      for (let i = 0; i < d.length; i += 8) { const a = Math.abs(d[i]); if (a > r.peak) r.peak = a; }
+      setLevel(rms * (S.sens === "high" ? 4 : 1));
+      const now = performance.now();
+      // Микрофон отдаёт абсолютную тишину → пробуем ещё раз без обработки звука
+      if (!r.retried && r.peak === 0 && now - r.start > 1500) {
+        r.retried = true; r.proc = !r.proc; r.detach(); r.detach = null; r.chunks = []; r.start = now;
+        begin(); return;
+      }
+      const thr = Math.max(SENS[S.sens] || SENS.high, r.noise * 2.5);
+      if (rms > thr) { r.heard = true; r.lastVoice = now; }
+      else if (!r.heard) r.noise = r.noise * 0.9 + rms * 0.1;
+
+      if (r.heard && now - r.lastVoice > CONFIG.SILENCE_MS) stopListening(true);
+      else if (!r.heard && now - r.start > CONFIG.NO_SPEECH_MS) stopListening(true, "nospeech");
+      else if (now - r.start > CONFIG.MAX_RECORD_SEC * 1000) stopListening(true);
+    });
+    vibrate(30);
+  };
+  begin();
 }
 
-function stopListening(send, msg) {
+function stopListening(send, why) {
   if (!rec) return;
   const r = rec; rec = null;
-  r.proc.onaudioprocess = null;
-  try { r.source.disconnect(); r.proc.disconnect(); r.mute.disconnect(); } catch (e) {}
-  r.stream.getTracks().forEach(t => t.stop());
+  if (r.detach) r.detach();
   setLevel(0); vibrate(20);
-  if (!send) { setState("idle", msg || IDLE_TEXT()); return; }
-  const pcm = trimSilence(mergeChunks(r.chunks), r.rate);
+  const dur = r.chunks.reduce((a, c) => a + c.length, 0) / r.rate;
+  lastRecInfo = `${dur.toFixed(1)} с, пик ${r.peak.toFixed(4)}, ${r.rate} Гц, обработка ${r.proc ? "вкл" : "выкл"}, голос ${r.heard ? "найден" : "не найден"}`;
+  if (!send) { setState("idle", IDLE_TEXT()); return; }
+  if (r.peak < 0.0008) {
+    setState("error", r.peak === 0 ? "Микрофон молчит: разрешите браузеру микрофон в настройках часов" : "Очень тихо — говорите ближе к часам");
+    return;
+  }
+  let pcm = normalize(mergeChunks(r.chunks), r.peak);
+  pcm = trimSilence(pcm, r.rate);
   if (pcm.length < r.rate * 0.3) { setState("idle", "Слишком коротко"); return; }
   ask(encodeWav(downsample(pcm, r.rate, 16000), 16000));
+}
+
+// Усиливаем тихую запись (микрофоны часов часто очень тихие)
+function normalize(buf, peak) {
+  const g = Math.min(30, 0.9 / Math.max(peak, 1e-6));
+  if (g <= 1.2) return buf;
+  for (let i = 0; i < buf.length; i++) buf[i] *= g;
+  return buf;
 }
 
 function mergeChunks(chunks) {
@@ -656,6 +709,7 @@ function openSettings() {
   $("sModel").value = S.model; $("sThink").value = S.think || "auto"; $("sTts").value = S.ttsModel;
   $("sVoice").value = S.voice; $("sSearch").checked = !!S.search;
   $("sBrowserTts").checked = !!S.browserTts; $("sShowText").checked = !!S.showText;
+  $("sSens").value = S.sens || "high"; $("sMicProc").checked = S.micProc !== false;
   const n = $("sNote"); n.textContent = ""; n.style.whiteSpace = ""; n.style.textAlign = "";
   $("settings").classList.add("open"); $("settings").scrollTop = 0;
 }
@@ -672,21 +726,38 @@ $("sSave").onclick = () => {
   S.model = $("sModel").value.trim() || MODES.fast.model; S.think = $("sThink").value;
   S.ttsModel = $("sTts").value.trim() || CONFIG.TTS_MODEL; S.voice = $("sVoice").value.trim() || CONFIG.VOICE;
   S.search = $("sSearch").checked; S.browserTts = $("sBrowserTts").checked; S.showText = $("sShowText").checked;
+  S.sens = $("sSens").value; S.micProc = $("sMicProc").checked;
   saveSettings(); closeSettings();
 };
 $("sClose").onclick = closeSettings;
 $("sReset").onclick = () => { closeSettings(); resetDialog(); };
 $("sMic").onclick = async () => {
-  const note = $("sNote");
+  const note = $("sNote"); note.style.whiteSpace = "pre-wrap"; note.style.textAlign = "center";
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     note.textContent = "❌ Страница открыта не через https — браузер не даёт микрофон."; return;
   }
-  note.textContent = "Запрашиваю доступ…";
-  try {
-    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
-    st.getTracks().forEach(t => t.stop());
-    note.textContent = "✅ Микрофон работает";
-  } catch (e) { lastMicError = e.name + ": " + (e.message || ""); note.textContent = "❌ " + lastMicError; }
+  const c = getCtx(); try { await c.resume(); } catch (e) {}
+  note.textContent = "Говорите что-нибудь 4 секунды…";
+  let stream;
+  try { stream = await openMic($("sMicProc").checked); }
+  catch (e) { lastMicError = e.name + ": " + (e.message || ""); note.textContent = "❌ " + micErrorText(e) + "\n" + lastMicError; return; }
+  let peak = 0, maxRms = 0, frames = 0;
+  const detach = attachProcessor(stream, (d, rms) => {
+    frames++;
+    for (let i = 0; i < d.length; i += 8) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
+    if (rms > maxRms) maxRms = rms;
+    const bars = Math.min(10, Math.round(Math.sqrt(rms) * 40));
+    note.textContent = "Уровень: " + "▮".repeat(bars) + "▯".repeat(10 - bars) + "\nпик " + peak.toFixed(4);
+  });
+  setTimeout(() => {
+    detach();
+    let verdict;
+    if (!frames) verdict = "❌ Звук не поступает (браузер не отдаёт аудио)";
+    else if (peak === 0) verdict = "❌ Микрофон отдаёт тишину. Разрешите браузеру микрофон в настройках часов (Приложения → браузер → Разрешения) или выключите «Шумоподавление»";
+    else if (peak < 0.02) verdict = "⚠️ Очень тихо. Поставьте чувствительность «высокая» и говорите ближе";
+    else verdict = "✅ Микрофон работает";
+    note.textContent = verdict + `\nпик ${peak.toFixed(4)}, громкость ${maxRms.toFixed(4)}, ${c.sampleRate} Гц`;
+  }, 4000);
 };
 $("sDiag").onclick = async () => {
   let perm = "неизвестно";
@@ -699,6 +770,7 @@ $("sDiag").onclick = async () => {
     "Разрешение микрофона: " + perm,
     "Во встроенном окне: " + (inFrame ? "ДА" : "нет"),
     "Последняя ошибка: " + (lastMicError || "—"),
+    "Последняя запись: " + (lastRecInfo || "—"),
     "Скорость: " + (lastTiming || "ещё не было вопросов"),
   ].join("\n");
   n.style.whiteSpace = "pre-wrap"; n.style.textAlign = "left";
@@ -722,5 +794,5 @@ $("sInstall").onclick = async () => { if (!installEvt) return; installEvt.prompt
 setState("idle", IDLE_TEXT());
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65c28fc9fb7dc79',t:'MTc5NjU2OTIyNQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65c28fc9fb7dc79',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65c382d3c33d290',t:'MTc5NjU2OTg0Nw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65c382d3c33d290',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
