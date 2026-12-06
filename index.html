@@ -134,7 +134,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки</h2>
+    <h2>Настройки <span style="font-size:.6em;color:#7ee2a0">v12</span></h2>
 
     <button id="sPerm" class="big">🎤 Разрешить микрофон</button>
     <div id="sPermNote" class="note"></div>
@@ -217,6 +217,7 @@
     <button id="sDiag">Диагностика</button>
     <button id="sInstall" style="display:none">Установить</button>
     <button id="sReset">Новый диалог</button>
+    <button id="sUpdate">🔄 Обновить приложение</button>
     <button id="sClose">Закрыть</button>
     <div id="sNote" class="note"></div>
   </div>
@@ -302,6 +303,7 @@ const MODES = {
 };
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
+const APP_VERSION = "12";
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const LS_KEY = "gemini_watch_settings_v2";
 const S = (() => {
@@ -1470,6 +1472,7 @@ $("sDiag").onclick = async () => {
     "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0437\u0430\u043F\u0438\u0441\u044C: " + (lastRecInfo || "\u2014"),
     "Gemini \u043F\u043E\u043D\u044F\u043B \u0432\u043E\u043F\u0440\u043E\u0441 \u043A\u0430\u043A: " + (lastQuestion || "\u2014"),
     "\u0413\u043E\u043B\u043E\u0441 \u043E\u0442\u0432\u0435\u0442\u0430: " + (lastTtsInfo || "\u2014"),
+    "\u0412\u0435\u0440\u0441\u0438\u044F: v" + APP_VERSION,
     "\u041F\u043E\u043F\u0440\u0430\u0432\u043A\u0430 \u0447\u0430\u0441\u0442\u043E\u0442\u044B: " + (S.rateOverride || "\u043D\u0435\u0442"),
     "\u0421\u043F\u043E\u0441\u043E\u0431: " + { browser: "\u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430", speech: "\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google", system: "\u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D" }[S.input || "browser"],
     "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google: " + (window.SpeechRecognition || window.webkitSpeechRecognition ? "\u0435\u0441\u0442\u044C" : "\u041D\u0415\u0422"),
@@ -1663,6 +1666,19 @@ $("sTune").onclick = async () => {
     btn2.disabled = false;
   }
 };
+$("sUpdate").onclick = async () => {
+  $("sNote").textContent = "\u041E\u0431\u043D\u043E\u0432\u043B\u044F\u044E\u2026";
+  try {
+    const regs = await navigator.serviceWorker.getRegistrations();
+    for (const r of regs) await r.unregister();
+  } catch (e) {
+  }
+  try {
+    for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) {
+  }
+  location.replace(location.pathname + "?v=" + Date.now());
+};
 let permBusy = false;
 const DENIED_HELP = "\u0414\u043E\u0441\u0442\u0443\u043F \u0437\u0430\u043F\u0440\u0435\u0449\u0451\u043D. \u0412\u043A\u043B\u044E\u0447\u0438\u0442\u0435: \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0447\u0430\u0441\u043E\u0432 \u2192 \u041F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u2192 \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u2192 \u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u2192 \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D (\u0438\u043B\u0438 \u{1F512} \u0443 \u0430\u0434\u0440\u0435\u0441\u0430 \u2192 \u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F)";
 async function requestMic() {
@@ -1731,6 +1747,6 @@ setState("idle", IDLE_TEXT());
 $("perm").classList.add("open");
 permAsk(false);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65cbd649ae9d2ef',t:'MTc5NjU3NTMwNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65cbd649ae9d2ef',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65cc8c7ef891d90',t:'MTc5NjU3NTc3MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65cc8c7ef891d90',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
