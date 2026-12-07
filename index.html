@@ -94,6 +94,14 @@
     height: calc(var(--s) * .13); border: none; background: transparent; color: rgba(255,255,255,.5);
     display: flex; align-items: center; justify-content: center; cursor: pointer; }
   #gear svg { width: 70%; height: 70%; }
+  #instFab { position: absolute; top: 17%; left: 50%; transform: translateX(-50%); z-index: 3; display: none;
+    border: none; border-radius: calc(var(--s) * .05); padding: 1.2% 4%; font-size: calc(var(--s) * .05); font-weight: 700;
+    color: #fff; background: linear-gradient(90deg, #ff8a00, #ff5e00); box-shadow: 0 0 calc(var(--s) * .05) rgba(255,120,0,.7); }
+  #instFab.show { display: block; animation: pulse 2s ease-in-out infinite; }
+  #instBtn.wait { animation: none; opacity: .75; }
+  #instRing { position: absolute; inset: -6%; top: -6%; left: -6%; right: -6%; bottom: -6%; border-radius: 50%;
+    border: calc(var(--s) * .012) solid transparent; border-top-color: #ffd59a; display: none; animation: spin 1s linear infinite; }
+  #instBtn.wait #instRing { display: block; }
 
   /* Экран настроек — крупно, для круглых часов */
   #settings { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 10; background: #000; overflow-y: auto;
@@ -164,6 +172,7 @@
 </head>
 <body class="idle">
 <div id="face">
+  <button id="instFab">⬇ Установить</button>
   <button id="gear" aria-label="Настройки">
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.14 7.14 0 0 0 .05-.94 7.14 7.14 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.14 7.14 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.05.24.26.42.5.42h3.8c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
   </button>
@@ -178,6 +187,7 @@
     <button id="instBtn" aria-label="Установить приложение">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <g class="arrow"><path d="M12 3v11"/><path d="M7 10l5 5 5-5"/></g><path d="M5 20h14"/></svg>
+      <span id="instRing"></span>
     </button>
     <div id="instText">Установить как приложение</div>
     <div id="instUa" style="font-size:calc(var(--s)*.04);color:rgba(255,255,255,.35);margin-top:2%"></div>
@@ -193,7 +203,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v17</span></h2>
+    <h2>Настройки <span class="ver">v18</span></h2>
     <button id="sDone" class="primary big2">✓ Готово</button>
 
     <div class="sec">🎤 Микрофон</div>
@@ -373,7 +383,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "17";
+const APP_VERSION = "18";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const LS_KEY = "gemini_watch_settings_v2";
@@ -1826,10 +1836,13 @@ window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installEvt = e;
   $("instText").textContent = "\u2713 \u0413\u043E\u0442\u043E\u0432\u043E \u043A \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0435 \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435";
+  vibrate(40);
+  showFab(true);
   if ($("sInstall")) $("sInstall").textContent = "\u2B07 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u2713";
 });
 window.addEventListener("appinstalled", () => {
   installEvt = null;
+  showFab(false);
   instDone("\u2713 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E! \u0417\u043D\u0430\u0447\u043E\u043A \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435 \u0447\u0430\u0441\u043E\u0432");
 });
 function instDone(msg) {
@@ -1843,7 +1856,7 @@ function instDone(msg) {
   }, 1800);
 }
 function browserName() {
-  const ua = navigator.userAgent, v = (ua.match(/Chrome\/(\d+)/) || [])[1];
+  const ua = navigator.userAgent || "", v = (ua.match(/Chrome\/(\d+)/) || [])[1];
   if (/SamsungBrowser/.test(ua)) return "Samsung Internet";
   if (/YaBrowser/.test(ua)) return "\u042F\u043D\u0434\u0435\u043A\u0441 \u0411\u0440\u0430\u0443\u0437\u0435\u0440";
   if (/OPR\//.test(ua)) return "Opera";
@@ -1855,14 +1868,30 @@ function browserName() {
   return "\u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0439 \u0431\u0440\u0430\u0443\u0437\u0435\u0440";
 }
 const isRealChrome = () => /Chrome\/\d+/.test(navigator.userAgent) && !/; wv\)|Version\/\d|SamsungBrowser|YaBrowser|OPR\/|Firefox|UCBrowser|MiuiBrowser|HeyTap|VivoBrowser|HuaweiBrowser|EdgA/.test(navigator.userAgent);
-async function doInstall(textEl) {
-  if (!installEvt) {
-    textEl.textContent = "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043A \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0435\u2026";
-    for (let i = 0; i < 60 && !installEvt; i++) await new Promise((r) => setTimeout(r, 100));
+let instWaiting = false;
+async function checkFiles() {
+  const ok = async (u) => {
+    try {
+      const r = await fetch(u, { method: "HEAD", cache: "no-store" });
+      return r.ok;
+    } catch (e) {
+      return false;
+    }
+  };
+  const [m, w] = await Promise.all([ok("manifest.webmanifest"), ok("sw.js")]);
+  let reg = false;
+  try {
+    reg = !!await navigator.serviceWorker.getRegistration();
+  } catch (e) {
   }
+  return { m, w, reg };
+}
+async function doInstall(textEl, btn2) {
   if (installEvt) {
     const ev = installEvt;
     installEvt = null;
+    showFab(false);
+    if (btn2) btn2.classList.remove("wait");
     ev.prompt();
     let ok = false;
     try {
@@ -1876,17 +1905,38 @@ async function doInstall(textEl) {
     textEl.textContent = "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0430 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0441 https-\u0441\u0430\u0439\u0442\u0430";
     return false;
   }
-  if (/Android/i.test(navigator.userAgent) && !isRealChrome() && !sessionStorage.getItem("triedChrome")) {
-    sessionStorage.setItem("triedChrome", "1");
-    textEl.textContent = "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u0432 Chrome\u2026 \u0422\u0430\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043E\u0440\u0430\u043D\u0436\u0435\u0432\u0443\u044E \u043A\u043D\u043E\u043F\u043A\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437";
-    location.href = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(location.href.split("#")[0]) + ";end";
+  if (instWaiting) return false;
+  const f = await checkFiles();
+  if (!f.m || !f.w) {
+    textEl.textContent = "\u0414\u043B\u044F \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438 \u043D\u0430 GitHub \u043D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442 \u0444\u0430\u0439\u043B\u043E\u0432: " + [!f.m && "manifest.webmanifest", !f.w && "sw.js"].filter(Boolean).join(", ") + ". \u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 \u0438\u0445 \u0440\u044F\u0434\u043E\u043C \u0441 index.html";
     return false;
   }
-  textEl.textContent = browserName() + " \u043F\u043E\u043A\u0430 \u043D\u0435 \u0434\u0430\u0451\u0442 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C. \u041F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435\u0441\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435\u043C 1\u20132 \u043C\u0438\u043D\u0443\u0442\u044B \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u2699 \u2192 \xAB\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435\xBB \u0435\u0449\u0451 \u0440\u0430\u0437";
+  instWaiting = true;
+  if (btn2) btn2.classList.add("wait");
+  for (let t = 40; t > 0 && !installEvt; t--) {
+    textEl.textContent = "Chrome \u0433\u043E\u0442\u043E\u0432\u0438\u0442 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0443\u2026 " + t + " \u0441\n\u043D\u0435 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0439\u0442\u0435 \u044D\u043A\u0440\u0430\u043D";
+    await new Promise((r) => setTimeout(r, 1e3));
+  }
+  instWaiting = false;
+  if (btn2) btn2.classList.remove("wait");
+  if (installEvt) {
+    vibrate([60, 60, 60]);
+    textEl.textContent = "\u2713 \u0413\u043E\u0442\u043E\u0432\u043E! \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043E\u0440\u0430\u043D\u0436\u0435\u0432\u0443\u044E \u043A\u043D\u043E\u043F\u043A\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437";
+    return false;
+  }
+  textEl.textContent = "Chrome \u043F\u043E\u043A\u0430 \u043D\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u043B. \u0417\u0430\u043A\u0440\u043E\u0439\u0442\u0435 \u0441\u0430\u0439\u0442, \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0441\u043D\u043E\u0432\u0430 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u0435\u0449\u0451 \u0440\u0430\u0437";
   return false;
 }
+function showFab(on) {
+  $("instFab").classList.toggle("show", !!on && !isStandalone() && !APP);
+}
 $("instBtn").onclick = async () => {
-  if (await doInstall($("instText"))) instDone("\u2713 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E! \u0417\u043D\u0430\u0447\u043E\u043A \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435 \u0447\u0430\u0441\u043E\u0432");
+  if (await doInstall($("instText"), $("instBtn"))) instDone("\u2713 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E! \u0417\u043D\u0430\u0447\u043E\u043A \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435 \u0447\u0430\u0441\u043E\u0432");
+};
+$("instFab").onclick = async () => {
+  if (await doInstall({ set textContent(v) {
+    setState("idle", v);
+  } })) setState("idle", "\u2713 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E! \u0417\u043D\u0430\u0447\u043E\u043A \u043D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435 \u0447\u0430\u0441\u043E\u0432");
 };
 $("instSkip").onclick = () => {
   $("inst").classList.remove("open");
@@ -2187,6 +2237,9 @@ if (APP || isStandalone()) {
 } else {
   $("inst").classList.add("open");
   $("instUa").textContent = browserName();
+  if (location.protocol === "https:") checkFiles().then((f) => {
+    $("instUa").textContent = browserName() + (f.m && f.w ? "" : " \xB7 \u043D\u0435\u0442 \u0444\u0430\u0439\u043B\u0430 " + [!f.m && "manifest", !f.w && "sw.js"].filter(Boolean).join(", "));
+  });
 }
 </script>
 </body>
