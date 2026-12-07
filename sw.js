@@ -1,5 +1,5 @@
 // Кэш оболочки приложения, чтобы оно быстро открывалось. Запросы к Gemini не кэшируются.
-const CACHE = "gemini-watch-v20";
+const CACHE = "gemini-watch-v21";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
