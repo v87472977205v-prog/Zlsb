@@ -203,7 +203,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v18</span></h2>
+    <h2>Настройки <span class="ver">v19</span></h2>
     <button id="sDone" class="primary big2">✓ Готово</button>
 
     <div class="sec">🎤 Микрофон</div>
@@ -383,7 +383,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "18";
+const APP_VERSION = "19";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const LS_KEY = "gemini_watch_settings_v2";
@@ -1930,6 +1930,38 @@ async function doInstall(textEl, btn2) {
 function showFab(on) {
   $("instFab").classList.toggle("show", !!on && !isStandalone() && !APP);
 }
+let updChecking = false;
+async function autoUpdate() {
+  if (APP || updChecking || location.protocol !== "https:") return;
+  updChecking = true;
+  try {
+    const r = await fetch("index.html?nc=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const m = (await r.text()).match(/APP_VERSION\s*=\s*"(\d+)"/);
+      if (m && +m[1] > +APP_VERSION && sessionStorage.getItem("updTo") !== m[1]) {
+        sessionStorage.setItem("updTo", m[1]);
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) await reg.update();
+        } catch (e) {
+        }
+        try {
+          const ks = await caches.keys();
+          await Promise.all(ks.map((k) => caches.delete(k)));
+        } catch (e) {
+        }
+        location.replace(location.pathname + "?v=" + m[1]);
+        return;
+      }
+    }
+  } catch (e) {
+  }
+  updChecking = false;
+}
+setTimeout(autoUpdate, 1500);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) autoUpdate();
+});
 $("instBtn").onclick = async () => {
   if (await doInstall($("instText"), $("instBtn"))) instDone("\u2713 \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E! \u0417\u043D\u0430\u0447\u043E\u043A \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435 \u0447\u0430\u0441\u043E\u0432");
 };
