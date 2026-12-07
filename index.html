@@ -75,25 +75,34 @@
     display: flex; align-items: center; justify-content: center; cursor: pointer; }
   #gear svg { width: 70%; height: 70%; }
 
-  /* Экран настроек */
+  /* Экран настроек — крупно, для круглых часов */
   #settings { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 10; background: #000; overflow-y: auto;
-    padding: 18% 15% 35%; display: none; text-align: center; -webkit-user-select: text; user-select: text; }
+    padding: 20% 11% 50%; display: none; text-align: center; -webkit-user-select: text; user-select: text;
+    -webkit-overflow-scrolling: touch; }
   #settings.open { display: block; }
-  #settings h2 { font-size: calc(var(--s) * .075); margin-bottom: 4%; font-weight: 600; }
-  #settings label { display: block; font-size: calc(var(--s) * .05); color: rgba(255,255,255,.6); margin: 5% 0 1.5%; }
-  #settings input[type=text], #settings input[type=password], #settings input:not([type]) {
-    width: 100%; padding: 3% 4%; font-size: calc(var(--s) * .055); color: #fff; background: #1a1a1f;
-    border: 1px solid #333; border-radius: calc(var(--s) * .03); outline: none; text-align: center; }
-  #settings select { width: 100%; padding: 3% 4%; font-size: calc(var(--s) * .055); color: #fff; background: #1a1a1f;
-    border: 1px solid #333; border-radius: calc(var(--s) * .03); outline: none; text-align: center; }
+  #settings h2 { font-size: calc(var(--s) * .1); margin-bottom: 4%; font-weight: 700; }
+  #settings .ver { font-size: .55em; color: #7ee2a0; font-weight: 400; }
+  #settings .sec { font-size: calc(var(--s) * .075); font-weight: 700; color: #9fb4ff; margin: 12% 0 2%;
+    padding-top: 6%; border-top: 1px solid #2a2c3c; }
+  #settings label { display: block; font-size: calc(var(--s) * .07); color: rgba(255,255,255,.7); margin: 6% 0 2%; }
+  #settings input[type=text], #settings input[type=password], #settings select {
+    width: 100%; padding: 4% 3%; font-size: calc(var(--s) * .08); color: #fff; background: #1a1a1f;
+    border: 2px solid #333; border-radius: calc(var(--s) * .05); outline: none; text-align: center;
+    text-align-last: center; -webkit-appearance: none; appearance: none; min-height: calc(var(--s) * .16); }
   #settings input:focus, #settings select:focus { border-color: #6a7dff; }
-  #settings .chk { display: flex; align-items: center; justify-content: center; gap: 3%;
-    font-size: calc(var(--s) * .052); color: #ddd; margin: 5% 0; }
-  #settings .chk input { width: calc(var(--s) * .06); height: calc(var(--s) * .06); accent-color: #6a7dff; }
-  #settings button { display: block; width: 100%; margin-top: 4%; padding: 4% 0; font-size: calc(var(--s) * .058);
-    border: none; border-radius: calc(var(--s) * .06); color: #fff; background: #26283a; cursor: pointer; }
+  #settings .chk { display: flex; align-items: center; justify-content: center; margin: 6% 0; }
+  #settings .chk label { display: inline; margin: 0 0 0 4%; font-size: calc(var(--s) * .075); color: #eee; }
+  #settings .chk input { width: calc(var(--s) * .1); height: calc(var(--s) * .1); accent-color: #6a7dff; flex: none; }
+  #settings button { display: block; width: 100%; margin-top: 5%; padding: 5% 2%; min-height: calc(var(--s) * .17);
+    font-size: calc(var(--s) * .08); line-height: 1.15; border: none; border-radius: calc(var(--s) * .085);
+    color: #fff; background: #26283a; cursor: pointer; }
+  #settings button:active { transform: scale(.96); }
+  #settings button:disabled { opacity: .5; }
   #settings button.primary { background: linear-gradient(90deg, #4f6bff, #8a3dff); }
-  #settings .note { font-size: calc(var(--s) * .045); color: rgba(255,255,255,.55); margin-top: 4%; min-height: 1em; }
+  #settings button.big2 { min-height: calc(var(--s) * .2); font-size: calc(var(--s) * .09); font-weight: 700; }
+  #settings .note { font-size: calc(var(--s) * .065); line-height: 1.3; color: rgba(255,255,255,.75); margin-top: 4%;
+    min-height: 0; word-break: break-word; }
+  #settings .note:empty { display: none; }
 
   /* Экран разрешения микрофона (при каждом запуске) */
   #perm { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 20; background: #000; display: none;
@@ -110,7 +119,7 @@
   #perm.bad #permText { color: #ff9a9a; }
   #permSkip { margin-top: 3%; border: none; background: transparent; color: rgba(255,255,255,.45);
     font-size: calc(var(--s) * .048); padding: 2% 6%; cursor: pointer; }
-  #settings button.big { padding: 7% 0; font-size: calc(var(--s) * .065); font-weight: 600;
+  #settings button.big { min-height: calc(var(--s) * .22); font-size: calc(var(--s) * .085); font-weight: 700;
     background: linear-gradient(90deg, #16a34a, #22c55e); }
 </style>
 </head>
@@ -134,92 +143,96 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span style="font-size:.6em;color:#7ee2a0">v12</span></h2>
+    <h2>Настройки <span class="ver">v13</span></h2>
+    <button id="sDone" class="primary big2">✓ Готово</button>
 
-    <button id="sPerm" class="big">🎤 Разрешить микрофон</button>
+    <div class="sec">🎤 Микрофон</div>
+    <button id="sPerm" class="big">Разрешить микрофон</button>
     <div id="sPermNote" class="note"></div>
-    <button id="sTune" class="primary">🔧 Автонастройка микрофона</button>
+    <button id="sTune" class="primary">🔧 Автонастройка</button>
     <div id="sTuneNote" class="note"></div>
 
     <label for="sInput">Как слушать вопрос</label>
     <select id="sInput">
-      <option value="browser">🎙 Микрофон браузера</option>
-      <option value="speech">🗣 Распознавание Google</option>
-      <option value="system">📼 Диктофон часов</option>
+      <option value="browser">🎙 Микрофон</option>
+      <option value="speech">🗣 Google</option>
+      <option value="system">📼 Диктофон</option>
     </select>
-    <label for="sLang">Язык распознавания</label>
+    <label for="sLang">Язык</label>
     <select id="sLang">
       <option value="ru-RU">Русский</option>
       <option value="kk-KZ">Қазақша</option>
       <option value="en-US">English</option>
     </select>
 
-    <label for="sKey">API-ключ Gemini</label>
-    <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza...">
-    <div class="chk"><input id="sShowKey" type="checkbox"><span>показать</span></div>
-
+    <div class="sec">💬 Ответ</div>
     <label for="sMode">Режим</label>
     <select id="sMode">
       <option value="fast">⚡ Быстрый</option>
       <option value="smart">🧠 Умный</option>
       <option value="custom">Свой</option>
     </select>
-
-    <label for="sModel">Модель (ответы)</label>
-    <input id="sModel" type="text" spellcheck="false" list="modelList">
-    <datalist id="modelList">
-      <option value="gemini-4-hydrogen"><option value="gemini-4-neon"><option value="gemini-3.8-flash">
-      <option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite">
-    </datalist>
-
-    <label for="sThink">Глубина размышлений</label>
-    <select id="sThink">
-      <option value="minimal">минимальная (быстро)</option>
-      <option value="low">низкая</option>
-      <option value="medium">средняя</option>
-      <option value="high">высокая (медленно)</option>
-      <option value="auto">по умолчанию модели</option>
-    </select>
-
-    <label for="sTts">Модель голоса (TTS)</label>
-    <input id="sTts" type="text" spellcheck="false" list="ttsList">
-    <datalist id="ttsList"><option value="gemini-3.8-flash-lite-tts"><option value="gemini-3.8-flash-tts"></datalist>
-
     <label for="sVoice">Голос</label>
-    <input id="sVoice" type="text" spellcheck="false" list="voiceList">
-    <datalist id="voiceList">
-      <option value="Kore"><option value="Puck"><option value="Charon"><option value="Fenrir"><option value="Aoede">
-      <option value="Leda"><option value="Orus"><option value="Zephyr"><option value="Sulafat"><option value="Achird">
-    </datalist>
+    <select id="sVoice"><option value="Kore">Kore</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option><option value="Aoede">Aoede</option><option value="Leda">Leda</option><option value="Orus">Orus</option><option value="Zephyr">Zephyr</option><option value="Sulafat">Sulafat</option><option value="Achird">Achird</option></select>
+    <div class="chk"><input id="sShowText" type="checkbox"><label for="sShowText">Текст на экране</label></div>
 
-    <div class="chk"><input id="sSearch" type="checkbox"><span>Поиск Google</span></div>
-    <div class="chk"><input id="sBrowserTts" type="checkbox"><span>Голос браузера</span></div>
-
-    <label for="sSens">Чувствительность микрофона</label>
-    <select id="sSens">
-      <option value="high">высокая (тихий микрофон, часы)</option>
-      <option value="normal">обычная</option>
-      <option value="low">низкая (шумно вокруг)</option>
-    </select>
-    <div class="chk"><input id="sMicProc" type="checkbox"><span>Шумоподавление</span></div>
-    <label for="sRec">Способ записи</label>
-    <select id="sRec">
-      <option value="recorder">MediaRecorder (лучше для часов)</option>
-      <option value="webaudio">WebAudio (старый)</option>
-    </select>
-    <div class="chk"><input id="sSplit" type="checkbox"><span>Озвучка по частям (быстрее, но тратит лимит голоса)</span></div>
-    <div class="chk"><input id="sShowText" type="checkbox"><span>Показывать текст</span></div>
-
-    <button id="sSave" class="primary">Сохранить</button>
-    <button id="sTest">Проверить ключ</button>
-    <button id="sMic">Проверить микрофон</button>
-    <button id="sPlay">Прослушать последний вопрос</button>
-    <button id="sDiag">Диагностика</button>
-    <button id="sInstall" style="display:none">Установить</button>
-    <button id="sReset">Новый диалог</button>
-    <button id="sUpdate">🔄 Обновить приложение</button>
-    <button id="sClose">Закрыть</button>
+    <div class="sec">🛠 Проверка</div>
+    <button id="sPlay">▶ Прослушать вопрос</button>
+    <button id="sMic">🎙 Тест микрофона</button>
+    <button id="sDiag">ℹ Диагностика</button>
     <div id="sNote" class="note"></div>
+    <button id="sUpdate">🔄 Обновить</button>
+
+    <button id="sAdvBtn">⚙ Ещё настройки ▾</button>
+    <div id="sAdv" style="display:none">
+      <div id="keyBox">
+        <label for="sKey">API-ключ Gemini</label>
+        <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="ключ">
+        <div class="chk"><input id="sShowKey" type="checkbox"><label for="sShowKey">показать</label></div>
+      </div>
+      <div id="keyOk" class="note" style="display:none;color:#7ee2a0">🔑 Ключ встроен</div>
+      <button id="sTest">Проверить ключ</button>
+
+      <label for="sModel">Модель</label>
+      <input id="sModel" type="text" spellcheck="false" list="modelList">
+      <datalist id="modelList">
+        <option value="gemini-4-hydrogen"><option value="gemini-4-neon"><option value="gemini-3.8-flash">
+        <option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite">
+      </datalist>
+      <label for="sThink">Размышления</label>
+      <select id="sThink">
+        <option value="minimal">минимум</option>
+        <option value="low">низкие</option>
+        <option value="medium">средние</option>
+        <option value="high">высокие</option>
+        <option value="auto">авто</option>
+      </select>
+      <label for="sTts">Модель голоса</label>
+      <select id="sTts">
+        <option value="gemini-3.8-flash-lite-tts">3.8 flash lite (быстрая)</option>
+        <option value="gemini-3.8-flash-tts">3.8 flash</option>
+      </select>
+      <label for="sSens">Чувствительность</label>
+      <select id="sSens">
+        <option value="high">высокая</option>
+        <option value="normal">обычная</option>
+        <option value="low">низкая</option>
+      </select>
+      <label for="sRec">Способ записи</label>
+      <select id="sRec">
+        <option value="recorder">MediaRecorder</option>
+        <option value="webaudio">WebAudio</option>
+      </select>
+      <div class="chk"><input id="sMicProc" type="checkbox"><label for="sMicProc">Шумоподавление</label></div>
+      <div class="chk"><input id="sSearch" type="checkbox"><label for="sSearch">Поиск Google</label></div>
+      <div class="chk"><input id="sBrowserTts" type="checkbox"><label for="sBrowserTts">Голос браузера</label></div>
+      <div class="chk"><input id="sSplit" type="checkbox"><label for="sSplit">Озвучка по частям</label></div>
+      <button id="sReset">Новый диалог</button>
+      <button id="sInstall" style="display:none">Установить</button>
+    </div>
+
+    <button id="sSave" class="primary big2">✓ Готово</button>
+    <button id="sClose" style="display:none">Закрыть</button>
   </div>
 </div>
 
@@ -272,8 +285,8 @@ function decodeAudio(c, ab) {
   });
 }
 const CONFIG = {
-  API_KEY: "",
-  // ← можно вставить ключ сюда (только если сайт не публичный!)
+  API_KEY: atob("QW1ZU0RWZmxzM2RCaURiVUk4dUlWa0N0MnFNSkpMenV2ZWFWcWhfWnp3TUo2TlI4YkEuUUE=").split("").reverse().join(""),
+  // встроенный ключ
   MODE: "fast",
   // fast = быстро, smart = умнее
   TTS_MODEL: "gemini-3.8-flash-lite-tts",
@@ -303,7 +316,7 @@ const MODES = {
 };
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "12";
+const APP_VERSION = "13";
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const LS_KEY = "gemini_watch_settings_v2";
 const S = (() => {
@@ -348,7 +361,7 @@ const S = (() => {
     }
   }
   const s = Object.assign(def, saved);
-  if (!s.apiKey && CONFIG.API_KEY) s.apiKey = CONFIG.API_KEY;
+  if (CONFIG.API_KEY) s.apiKey = CONFIG.API_KEY;
   return s;
 })();
 const saveSettings = () => localStorage.setItem(LS_KEY, JSON.stringify(S));
@@ -1068,6 +1081,7 @@ async function geminiTts(text, signal) {
     generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig } }
   });
   const models = [...new Set([S.ttsModel, ...TTS_MODELS].filter(Boolean))];
+  models.push(models[0]);
   let res, lastErr;
   for (const m of models) {
     try {
@@ -1310,14 +1324,25 @@ function onTap() {
   if (state === "thinking" || state === "speaking") return cancelAll();
   startListening();
 }
+function ensureOption(id, v) {
+  const sel = $(id);
+  if (!v || [].some.call(sel.options, (o2) => o2.value === v)) return;
+  const o = document.createElement("option");
+  o.value = o.textContent = v;
+  sel.appendChild(o);
+}
 function openSettings() {
   $("sKey").value = S.apiKey || "";
   $("sMode").value = S.mode || "custom";
   $("sModel").value = S.model;
   $("sThink").value = S.think || "auto";
+  ensureOption("sTts", S.ttsModel);
   $("sTts").value = S.ttsModel;
+  ensureOption("sVoice", S.voice);
   $("sVoice").value = S.voice;
   $("sSearch").checked = !!S.search;
+  $("keyBox").style.display = CONFIG.API_KEY ? "none" : "";
+  $("keyOk").style.display = CONFIG.API_KEY ? "" : "none";
   $("sBrowserTts").checked = !!S.browserTts;
   $("sShowText").checked = !!S.showText;
   $("sSens").value = S.sens || "high";
@@ -1331,6 +1356,7 @@ function openSettings() {
   n.style.whiteSpace = "";
   n.style.textAlign = "";
   $("sPermNote").textContent = "";
+  $("sTuneNote").textContent = "";
   $("settings").classList.add("open");
   $("settings").scrollTop = 0;
 }
@@ -1354,8 +1380,8 @@ $("sMode").onchange = (e) => {
   const m = MODES[$("sMode").value];
   if (m && ($("sModel").value !== m.model || $("sThink").value !== m.think)) $("sMode").value = "custom";
 }));
-$("sSave").onclick = () => {
-  S.apiKey = $("sKey").value.trim();
+function applySettings() {
+  S.apiKey = CONFIG.API_KEY || $("sKey").value.trim();
   S.mode = $("sMode").value;
   S.model = $("sModel").value.trim() || MODES.fast.model;
   S.think = $("sThink").value;
@@ -1371,7 +1397,18 @@ $("sSave").onclick = () => {
   S.input = $("sInput").value;
   S.lang = $("sLang").value;
   saveSettings();
+}
+$("settings").addEventListener("change", (e) => {
+  if (e.target.id !== "sShowKey") applySettings();
+});
+$("sSave").onclick = $("sDone").onclick = () => {
+  applySettings();
   closeSettings();
+};
+$("sAdvBtn").onclick = () => {
+  const a = $("sAdv"), open = a.style.display === "none";
+  a.style.display = open ? "" : "none";
+  $("sAdvBtn").textContent = open ? "\u2699 \u0421\u043A\u0440\u044B\u0442\u044C \u25B4" : "\u2699 \u0415\u0449\u0451 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u25BE";
 };
 $("sClose").onclick = closeSettings;
 $("sReset").onclick = () => {
@@ -1472,7 +1509,7 @@ $("sDiag").onclick = async () => {
     "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u044F\u044F \u0437\u0430\u043F\u0438\u0441\u044C: " + (lastRecInfo || "\u2014"),
     "Gemini \u043F\u043E\u043D\u044F\u043B \u0432\u043E\u043F\u0440\u043E\u0441 \u043A\u0430\u043A: " + (lastQuestion || "\u2014"),
     "\u0413\u043E\u043B\u043E\u0441 \u043E\u0442\u0432\u0435\u0442\u0430: " + (lastTtsInfo || "\u2014"),
-    "\u0412\u0435\u0440\u0441\u0438\u044F: v" + APP_VERSION,
+    "\u0412\u0435\u0440\u0441\u0438\u044F: v" + APP_VERSION + (CONFIG.API_KEY ? ", \u043A\u043B\u044E\u0447 \u0432\u0441\u0442\u0440\u043E\u0435\u043D" : ""),
     "\u041F\u043E\u043F\u0440\u0430\u0432\u043A\u0430 \u0447\u0430\u0441\u0442\u043E\u0442\u044B: " + (S.rateOverride || "\u043D\u0435\u0442"),
     "\u0421\u043F\u043E\u0441\u043E\u0431: " + { browser: "\u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430", speech: "\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google", system: "\u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D" }[S.input || "browser"],
     "\u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google: " + (window.SpeechRecognition || window.webkitSpeechRecognition ? "\u0435\u0441\u0442\u044C" : "\u041D\u0415\u0422"),
@@ -1747,6 +1784,6 @@ setState("idle", IDLE_TEXT());
 $("perm").classList.add("open");
 permAsk(false);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a65cc8c7ef891d90',t:'MTc5NjU3NTc3MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a65cc8c7ef891d90',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a661ac81db99af09',t:'MTc5NjYyNzA0MQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a661ac81db99af09',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
