@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v45</span></h2>
+    <h2>Настройки <span class="ver">v46</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -421,7 +421,7 @@ const CONFIG = {
   // fast = быстро, smart = умнее
   TTS_MODEL: "gemini-3.8-flash-lite-tts",
   // модель озвучки
-  VOICE: "Kore",
+  VOICE: "Umbriel",
   // голос озвучки
   GOOGLE_SEARCH: false,
   // искать в Google (погода, новости и т.п.)
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "45";
+const APP_VERSION = "46";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -559,7 +559,15 @@ function outLevel() {
   }
   return Math.sqrt(s / outBuf.length);
 }
-const LOOKS = [{ id: "orb", name: "\u0421\u0444\u0435\u0440\u0430" }, { id: "pulse", name: "\u041F\u0443\u043B\u044C\u0441" }, { id: "galaxy", name: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430" }, { id: "neon", name: "\u041D\u0435\u043E\u043D" }];
+const LOOKS = [
+  { id: "orb", name: "\u0421\u0444\u0435\u0440\u0430" },
+  { id: "pulse", name: "\u041F\u0443\u043B\u044C\u0441" },
+  { id: "galaxy", name: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430" },
+  { id: "neon", name: "\u041D\u0435\u043E\u043D" },
+  { id: "plasma", name: "\u041F\u043B\u0430\u0437\u043C\u0430" },
+  { id: "radar", name: "\u0420\u0430\u0434\u0430\u0440" },
+  { id: "planet", name: "\u041F\u043B\u0430\u043D\u0435\u0442\u0430" }
+];
 let lookIdx = Math.max(0, LOOKS.findIndex((l) => l.id === localStorage.getItem("gw_look")));
 const viz = $("viz"), vg = viz.getContext("2d");
 let VW = 0;
@@ -779,7 +787,250 @@ function drawNeon(t, dt, st, L, C) {
     neonStroke(C[0], lw * 0.8);
   }
 }
-const DRAW = { pulse: drawPulse, galaxy: drawGalaxy, neon: drawNeon };
+const LOOK_PAL = {
+  plasma: {
+    idle: ["#ff3fa4", "#7a2bff", "#ffb347"],
+    listening: ["#ff2e63", "#ff8a00", "#fff07a"],
+    thinking: ["#8f3bff", "#ff3fd8", "#3bd1ff"],
+    speaking: ["#00e0a0", "#b6ff3b", "#3bffd8"],
+    error: ["#ff3b4f", "#ff7a7a", "#ff3b4f"]
+  },
+  radar: {
+    idle: ["#ff2a2a", "#7a0e0e", "#ff7a50"],
+    listening: ["#ff3b1f", "#ffb020", "#ffe08a"],
+    thinking: ["#ff2a6a", "#ff7a2a", "#ffd0a0"],
+    speaking: ["#ff4a1a", "#ffd04a", "#fff0c0"],
+    error: ["#ff0030", "#ff6060", "#ff0030"]
+  },
+  planet: {
+    idle: ["#5ad8ff", "#2a5bff", "#e6fbff"],
+    listening: ["#ffd15a", "#ff6a3d", "#fff4d6"],
+    thinking: ["#b07aff", "#5a8cff", "#f0e6ff"],
+    speaking: ["#5affc8", "#2ab8ff", "#eafff8"],
+    error: ["#ff3b4f", "#ff7a7a", "#ff3b4f"]
+  }
+};
+const LOOK_PALR = {};
+for (const l in LOOK_PAL) {
+  LOOK_PALR[l] = {};
+  for (const k in LOOK_PAL[l]) LOOK_PALR[l][k] = LOOK_PAL[l][k].map(hexRgb);
+}
+function starPath(g, x, y, r, rot) {
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = rot + i * Math.PI / 4, rr = i % 2 ? r * 0.28 : r;
+    g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath();
+}
+function blobPath(g, c, r, amp, t, k1, k2, ph) {
+  g.beginPath();
+  for (let i = 0; i <= 64; i++) {
+    const a = i / 64 * TAU, d = r + amp * (0.55 * Math.sin(a * k1 + t * 1.7 + ph) + 0.45 * Math.sin(a * k2 - t * 1.1 + ph * 2));
+    i ? g.lineTo(c + Math.cos(a) * d, c + Math.sin(a) * d) : g.moveTo(c + Math.cos(a) * d, c + Math.sin(a) * d);
+  }
+  g.closePath();
+}
+function drawPlasma(t, dt, st, L, C) {
+  const g = vg, W = VW, c = W / 2, R = W / 2;
+  g.clearRect(0, 0, W, W);
+  const glow = (x, y, r2, col, a) => {
+    const gr2 = g.createRadialGradient(x, y, 0, x, y, r2);
+    gr2.addColorStop(0, rgba(col, a));
+    gr2.addColorStop(1, rgba(col, 0));
+    g.fillStyle = gr2;
+    g.beginPath();
+    g.arc(x, y, r2, 0, TAU);
+    g.fill();
+  };
+  glow(c, c, R * 0.9, C[1], 0.35);
+  if (st === "thinking") {
+    const sep = R * (0.16 + 0.12 * (0.5 + 0.5 * Math.sin(t * 2.2)));
+    g.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 3; k++) {
+      const a = t * 2.6 + k * TAU / 3, x = c + Math.cos(a) * sep, y = c + Math.sin(a) * sep;
+      glow(x, y, R * 0.34, C[k], 0.85);
+    }
+    g.globalCompositeOperation = "source-over";
+    glow(c, c, R * 0.12, [255, 255, 255], 0.9);
+    return;
+  }
+  if (st === "speaking") {
+    for (let k = 0; k < 4; k++) {
+      const r2 = R * (0.42 - k * 0.085) * (1 + L * 0.18), amp2 = R * (0.02 + L * 0.09) * (1 - k * 0.15);
+      blobPath(g, c, r2, amp2, t * (2.4 + k * 0.7), 5 + k, 3 + k * 2, k * 1.3);
+      const gr2 = g.createRadialGradient(c, c, 0, c, c, r2 * 1.1);
+      gr2.addColorStop(0, rgba(C[(k + 2) % 3], 0.95));
+      gr2.addColorStop(1, rgba(C[k % 3], 0.75));
+      g.fillStyle = gr2;
+      g.fill();
+    }
+    return;
+  }
+  const lis = st === "listening";
+  const r = R * (lis ? 0.34 + L * 0.1 : 0.32 + 0.015 * Math.sin(t * 1.3)), amp = R * (lis ? 0.04 + L * 0.13 : 0.035);
+  for (let k = 2; k >= 0; k--) {
+    blobPath(g, c, r * (1 + k * 0.13), amp * (1 + k * 0.4), t * (lis ? 2.2 : 0.8) - k * 0.35, lis ? 9 : 3, lis ? 13 : 5, k);
+    g.fillStyle = rgba(C[k], k ? 0.18 : 1);
+    g.fill();
+  }
+  blobPath(g, c, r, amp, t * (lis ? 2.2 : 0.8), lis ? 9 : 3, lis ? 13 : 5, 0);
+  const gr = g.createRadialGradient(c - r * 0.35, c - r * 0.4, 0, c, c, r * 1.2);
+  gr.addColorStop(0, "rgba(255,255,255,0.95)");
+  gr.addColorStop(0.35, rgba(C[2], 0.95));
+  gr.addColorStop(1, rgba(C[0], 0.95));
+  g.fillStyle = gr;
+  g.fill();
+}
+function drawRadar(t, dt, st, L, C) {
+  const g = vg, W = VW, c = W / 2, R = W / 2;
+  g.clearRect(0, 0, W, W);
+  const ring = (r, col, a, lw) => {
+    g.beginPath();
+    g.arc(c, c, r, 0, TAU);
+    g.strokeStyle = rgba(col, a);
+    g.lineWidth = lw;
+    g.stroke();
+  };
+  V.rot = (V.rot || 0) + dt * (st === "thinking" ? 0.9 : st === "listening" ? 0.35 : 0.12);
+  for (let i = 0; i < 60; i++) {
+    const a = V.rot + i * TAU / 60, big = i % 5 === 0, r1 = R * 0.62, r2 = R * (big ? 0.55 : 0.58);
+    g.beginPath();
+    g.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1);
+    g.lineTo(c + Math.cos(a) * r2, c + Math.sin(a) * r2);
+    g.strokeStyle = rgba(big ? C[0] : C[1], big ? 0.9 : 0.6);
+    g.lineWidth = W * (big ? 8e-3 : 4e-3);
+    g.stroke();
+  }
+  ring(R * 0.66, C[1], 0.7, W * 4e-3);
+  ring(R * 0.3, C[1], 0.5, W * 3e-3);
+  if (st === "listening") {
+    const sa = t * 3.2;
+    for (let k = 0; k < 14; k++) {
+      g.beginPath();
+      g.moveTo(c, c);
+      g.arc(c, c, R * 0.54, sa - (k + 1) * 0.06, sa - k * 0.06);
+      g.closePath();
+      g.fillStyle = rgba(C[0], (1 - k / 14) * 0.45);
+      g.fill();
+    }
+    V.blips = V.blips || [];
+    if (L > 0.12 && Math.random() < L * 0.9) V.blips.push({ a: sa - 0.05, r: R * (0.12 + Math.random() * 0.4), b: t });
+    V.blips = V.blips.filter((p) => t - p.b < 1.6);
+    for (const p of V.blips) {
+      const k = 1 - (t - p.b) / 1.6;
+      g.beginPath();
+      g.arc(c + Math.cos(p.a) * p.r, c + Math.sin(p.a) * p.r, W * (8e-3 + 0.01 * k), 0, TAU);
+      g.fillStyle = rgba(C[2], k);
+      g.fill();
+    }
+  } else if (st === "thinking") {
+    for (let k = 0; k < 2; k++) {
+      const r = R * (0.44 + k * 0.08), dir = k ? -1 : 1;
+      for (let s = 0; s < 6; s++) {
+        const a0 = dir * t * (1.6 + k) + s * TAU / 6;
+        g.beginPath();
+        g.arc(c, c, r, a0, a0 + TAU / 6 * 0.62);
+        g.strokeStyle = rgba(C[k], 0.95);
+        g.lineWidth = W * (0.016 - k * 6e-3);
+        g.stroke();
+      }
+    }
+    const sc = t * 0.8 % 1;
+    ring(R * (0.1 + sc * 0.5), C[2], 1 - sc, W * 4e-3);
+  } else if (st === "speaking") {
+    for (let i = 0; i < 48; i++) {
+      const a = i * TAU / 48 - Math.PI / 2, s = Math.abs(Math.sin(i * 0.7 + t * 9) * Math.sin(i * 0.23 + t * 3.1));
+      const len = R * (0.03 + (0.08 + L * 0.2) * s), r1 = R * 0.32;
+      g.beginPath();
+      g.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1);
+      g.lineTo(c + Math.cos(a) * (r1 + len), c + Math.sin(a) * (r1 + len));
+      g.strokeStyle = rgba(s > 0.6 ? C[2] : C[0], 0.95);
+      g.lineWidth = W * 0.012;
+      g.lineCap = "round";
+      g.stroke();
+    }
+    g.lineCap = "butt";
+  } else {
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2 + V.rot * 0.5, r1 = R * 0.34, r2 = R * 0.5;
+      g.beginPath();
+      g.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1);
+      g.lineTo(c + Math.cos(a) * r2, c + Math.sin(a) * r2);
+      g.strokeStyle = rgba(C[0], 0.5 + 0.3 * Math.sin(t * 2 + k));
+      g.lineWidth = W * 6e-3;
+      g.stroke();
+    }
+  }
+  const sr = R * (st === "speaking" ? 0.16 + L * 0.05 : st === "listening" ? 0.15 + L * 0.06 : 0.15);
+  const gr = g.createRadialGradient(c, c, 0, c, c, sr * 2);
+  gr.addColorStop(0, rgba(C[0], 0.6));
+  gr.addColorStop(1, rgba(C[0], 0));
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(c, c, sr * 2, 0, TAU);
+  g.fill();
+  starPath(g, c, c, sr, -Math.PI / 2 + (st === "thinking" ? t * 2 : 0));
+  g.fillStyle = rgba(C[0], 1);
+  g.fill();
+  starPath(g, c, c, sr * 0.5, -Math.PI / 2 + (st === "thinking" ? t * 2 : 0));
+  g.fillStyle = rgba(C[2], 0.9);
+  g.fill();
+}
+const SPH = (() => {
+  const n = 170, a = [];
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n * 2, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+    a.push([Math.cos(th) * r, y, Math.sin(th) * r, Math.random(), i / n * TAU]);
+  }
+  return a;
+})();
+function drawPlanet(t, dt, st, L, C) {
+  const g = vg, W = VW, c = W / 2, R = W / 2;
+  g.clearRect(0, 0, W, W);
+  V.ry = (V.ry || 0) + dt * (st === "thinking" ? 2.6 : st === "listening" ? 0.9 : 0.35);
+  V.morph = (V.morph || 0) + ((st === "thinking" ? 1 : 0) - (V.morph || 0)) * Math.min(1, dt * 4);
+  const m = V.morph, cy = Math.cos(V.ry), sy = Math.sin(V.ry), tilt = 0.45 + m * 0.65, cx = Math.cos(tilt), sx = Math.sin(tilt), R0 = R * 0.48;
+  const gr = g.createRadialGradient(c, c, 0, c, c, R0 * 1.4);
+  gr.addColorStop(0, rgba(C[1], 0.35));
+  gr.addColorStop(1, rgba(C[1], 0));
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(c, c, R0 * 1.4, 0, TAU);
+  g.fill();
+  const pts = [];
+  for (const p of SPH) {
+    let [x, y, z] = p, d = 0;
+    if (st === "listening") d = L * (0.1 + 0.4 * p[3]) + 0.03 * Math.sin(t * 6 + p[3] * 9);
+    else if (st === "speaking") d = (0.04 + L * 0.22) * Math.sin(y * 7 - t * 8);
+    else d = 0.025 * Math.sin(t * 1.4 + y * 3);
+    x *= 1 + d;
+    y *= 1 + d;
+    z *= 1 + d;
+    if (m > 0.01) {
+      const a = p[4], rx = Math.cos(a) * 1.05, rz = Math.sin(a) * 1.05, ry = (p[3] - 0.5) * 0.12;
+      x += (rx - x) * m;
+      y += (ry - y) * m;
+      z += (rz - z) * m;
+    }
+    const X = x * cy + z * sy, Z0 = -x * sy + z * cy, Y = y * cx - Z0 * sx, Z = y * sx + Z0 * cx;
+    pts.push([X, Y, Z]);
+  }
+  pts.sort((a, b) => a[2] - b[2]);
+  for (const [X, Y, Z] of pts) {
+    const k = (Z + 1.3) / 2.6, s = 1 / (1.6 - Z * 0.45);
+    g.beginPath();
+    g.arc(c + X * R0 * s * 1.25, c + Y * R0 * s * 1.25, W * (4e-3 + 8e-3 * k), 0, TAU);
+    g.fillStyle = rgba(k > 0.6 ? C[2] : k > 0.35 ? C[0] : C[1], 0.25 + 0.75 * k);
+    g.fill();
+  }
+  if (m > 0.3) {
+    starPath(g, c, c, R * 0.12 * m, t * 1.5);
+    g.fillStyle = rgba(C[2], m);
+    g.fill();
+  }
+}
+const DRAW = { pulse: drawPulse, galaxy: drawGalaxy, neon: drawNeon, plasma: drawPlasma, radar: drawRadar, planet: drawPlanet };
 function visFrame(ts) {
   visRaf = 0;
   const st = state, look = LOOKS[lookIdx].id, active = st === "listening" || st === "speaking" || st === "thinking";
@@ -801,7 +1052,7 @@ function visFrame(ts) {
   }
   visSm += (target - visSm) * (target > visSm ? 0.45 : 0.18);
   if (look !== "orb") {
-    const P = PALR[st] || PALR.idle;
+    const PP = LOOK_PALR[look] || PALR, P = PP[st] || PP.idle;
     for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) curC[k][j] += (P[k][j] - curC[k][j]) * 0.12;
     try {
       DRAW[look](t, dt, st, visSm, curC);
@@ -2176,11 +2427,74 @@ function contactsContext() {
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A\u043E\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442. \u0418\u043C\u044F \u0438\u0437 \u043E\u0442\u0432\u0435\u0442\u0430 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0439 \u0432 ${p.tool}.`;
   if (p && p.type === "choose") hint = `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u043E\u043C\u0443 \u0438\u0437 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u044B\u0445 \u0437\u0432\u043E\u043D\u0438\u0442\u044C (${p.options.map((o, i) => i + 1 + " \u2014 " + o.name + " " + o.number).join("; ")}). \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 call_number \u0441 \u043D\u043E\u043C\u0435\u0440\u043E\u043C \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E.`;
+  if (p && p.type === "edit") hint = p.step === "number" ? `
+\u0421\u0415\u0419\u0427\u0410\u0421: \u0438\u0434\u0451\u0442 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 \xAB${p.c.name}\xBB. \u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B \u043D\u043E\u0432\u044B\u0439 \u043D\u043E\u043C\u0435\u0440. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 edit_contact_answer (text: \u043D\u043E\u043C\u0435\u0440 \u0446\u0438\u0444\u0440\u0430\u043C\u0438 \u0438\u043B\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB).` : `
+\u0421\u0415\u0419\u0427\u0410\u0421: \u0438\u0434\u0451\u0442 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 \xAB${p.c.name}\xBB. \u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 edit_contact_answer (text: \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F \u0438\u043B\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB).`;
   if (p && p.type === "confirmCall") hint = `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C \u043B\u0438 ${p.name ? "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0443 \xAB" + p.name + "\xBB" : "\u043D\u0430 \u043D\u043E\u043C\u0435\u0440"} (${p.number}). \u0415\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D (\xAB\u0434\u0430\xBB, \xAB\u0437\u0432\u043E\u043D\u0438\xBB) \u2014 \u0432\u044B\u0437\u043E\u0432\u0438 call_number \u0441 \u043D\u043E\u043C\u0435\u0440\u043E\u043C ${p.number}. \u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \xAB\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0435 \u0437\u0432\u043E\u043D\u044E\xBB. \u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B \u0434\u0440\u0443\u0433\u043E\u0435 \u0438\u043C\u044F \u2014 call_contact.`;
   if (p && p.type === "musicSource") hint = `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443 \u2014 \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 music(action: "play", source: "spotify" \u0438\u043B\u0438 "player").`;
   return "\u041A\u041E\u041D\u0422\u0410\u041A\u0422\u042B:\n" + list + hint;
+}
+if (!localStorage.getItem("gw_v46_voice")) {
+  localStorage.setItem("gw_v46_voice", "1");
+  if (S.voice !== "Umbriel") {
+    S.voice = "Umbriel";
+    try {
+      saveSettings();
+    } catch (e) {
+    }
+    setTimeout(() => {
+      try {
+        syncVoices(true);
+      } catch (e) {
+      }
+    }, 8e3);
+  }
+}
+function timeSpeech() {
+  const d = /* @__PURE__ */ new Date(), h = d.getHours(), m = d.getMinutes();
+  return "\u0421\u0435\u0439\u0447\u0430\u0441 " + h + " " + plural(h, "\u0447\u0430\u0441", "\u0447\u0430\u0441\u0430", "\u0447\u0430\u0441\u043E\u0432") + (m ? " " + m + " " + plural(m, "\u043C\u0438\u043D\u0443\u0442\u0430", "\u043C\u0438\u043D\u0443\u0442\u044B", "\u043C\u0438\u043D\u0443\u0442") : " \u0440\u043E\u0432\u043D\u043E") + ".";
+}
+let battCache = null;
+function battRead() {
+  if (APP && APP.battery) {
+    try {
+      const s = APP.battery();
+      if (s) battCache = JSON.parse(s);
+    } catch (e) {
+    }
+    return battCache;
+  }
+  try {
+    if (navigator.getBattery) navigator.getBattery().then((b) => {
+      battCache = { p: Math.round(b.level * 100), c: !!b.charging };
+    });
+  } catch (e) {
+  }
+  return battCache;
+}
+battRead();
+setInterval(battRead, 6e4);
+function battSpeech() {
+  const b = battRead();
+  if (!b || !(b.p >= 0)) return "\u041D\u0435 \u043C\u043E\u0433\u0443 \u0443\u0437\u043D\u0430\u0442\u044C \u0437\u0430\u0440\u044F\u0434 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435.";
+  return "\u0417\u0430\u0440\u044F\u0434 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 " + b.p + " " + plural(b.p, "\u043F\u0440\u043E\u0446\u0435\u043D\u0442", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u0430", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432") + (b.c ? ", \u0437\u0430\u0440\u044F\u0436\u0430\u0435\u0442\u0441\u044F." : ".");
+}
+function howAreYou() {
+  const b = battRead();
+  return "\u0412\u0441\u0451 \u0445\u043E\u0440\u043E\u0448\u043E!" + (b && b.p >= 0 ? " \u0417\u0430\u0440\u044F\u0434 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 " + b.p + " " + plural(b.p, "\u043F\u0440\u043E\u0446\u0435\u043D\u0442", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u0430", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432") + (b.c ? ", \u0437\u0430\u0440\u044F\u0436\u0430\u044E\u0441\u044C." : ".") : "");
+}
+function contactsListSpeech(countOnly) {
+  loadSysContacts();
+  const names = [...new Set(allContacts().map((c) => c.name.trim()))].sort((a, b) => a.localeCompare(b, "ru"));
+  const n = names.length;
+  if (!n) return { text: "\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432 \u043D\u0435\u0442.", seq: [] };
+  const head = "\u0423 \u0432\u0430\u0441 " + n + " " + plural(n, "\u043A\u043E\u043D\u0442\u0430\u043A\u0442", "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430", "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432") + ".";
+  if (countOnly) return { text: head, seq: [] };
+  const seq = [];
+  for (let i = 0; i < n; i += 12) seq.push(names.slice(i, i + 12).join(", ") + ".");
+  return { text: head + (n > 12 ? " \u0427\u0442\u043E\u0431\u044B \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u044D\u043A\u0440\u0430\u043D." : ""), seq };
 }
 function contactTools(c, a, out, res) {
   if (c.name === "save_contact") {
@@ -2218,6 +2532,103 @@ function contactTools(c, a, out, res) {
     out.push((old ? "\u041E\u0431\u043D\u043E\u0432\u0438\u043B" : "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u043B") + " \u043A\u043E\u043D\u0442\u0430\u043A\u0442 " + name + ", \u043D\u043E\u043C\u0435\u0440 " + sayNumber(number) + ".");
     return true;
   }
+  if (c.name === "list_contacts") {
+    const r = contactsListSpeech(!!a.count_only);
+    out.push(r.text);
+    if (r.seq.length) res.after = () => speakSeq(r.seq);
+    return true;
+  }
+  if (c.name === "device_status") {
+    out.push(a.what === "time" ? timeSpeech() : a.what === "mood" ? howAreYou() : battSpeech());
+    return true;
+  }
+  if (c.name === "edit_contact") {
+    if (APP && APP.requestContacts && !hasBook()) {
+      window.__afterContacts = { calls: [c], text: String(a.name || "") };
+      APP.requestContacts();
+      out.push("\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430\u043C \u043D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435.");
+      return true;
+    }
+    loadSysContacts();
+    const q = String(a.name || "").trim();
+    if (!q) {
+      setPending({ type: "who", tool: "edit_contact" });
+      res.listen = true;
+      out.push("\u041A\u0430\u043A\u043E\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C? \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440.");
+      return true;
+    }
+    let x = null;
+    const qd = digitsOf(spokenToDigits(q));
+    if (qd.length >= 5) x = allContacts().find((k) => {
+      const d = digitsOf(k.number).slice(-10);
+      return d.endsWith(qd.slice(-10)) || qd.endsWith(d);
+    });
+    if (!x) {
+      const m = matchContacts(q);
+      if (m[0] && m[0].s <= 1.2) x = m[0].c;
+    }
+    if (!x) {
+      out.push("\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 " + q + " \u043D\u0435\u0442.");
+      return true;
+    }
+    setPending({ type: "edit", step: "number", c: { name: x.name, number: x.number } });
+    res.listen = true;
+    out.push("\u0418\u0437\u043C\u0435\u043D\u044F\u0435\u043C \u043A\u043E\u043D\u0442\u0430\u043A\u0442 " + x.name + ", \u043D\u043E\u043C\u0435\u0440 " + sayNumber(x.number) + ". \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u043E\u0432\u044B\u0439 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C.");
+    return true;
+  }
+  if (c.name === "_edit" || c.name === "edit_contact_answer") {
+    const p = pendingNow();
+    if (!p || p.type !== "edit") {
+      out.push("\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u0438\u0437\u043C\u0435\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0438 \u0438\u043C\u044F.");
+      return true;
+    }
+    const raw = String(a.text || "").trim(), t = normName(raw);
+    if (/^(отмена|отмени|не надо|стоп|хватит|не меняй)/.test(t)) {
+      setPending(null);
+      out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043C\u0435\u043D\u044F\u044E.");
+      return true;
+    }
+    const keep = /^(остав|не меня|без изменени|прежн|так же|тот же|то же|пропусти|дальше|не трогай|как есть|старый|старое)/.test(t);
+    if (p.step === "number") {
+      let nn = "";
+      if (!keep) {
+        nn = cleanNumber(spokenToDigits(raw));
+        if (!nn || digitsOf(nn).length < 5) {
+          res.listen = true;
+          setPending(p);
+          out.push("\u041D\u0435 \u0440\u0430\u0441\u0441\u043B\u044B\u0448\u0430\u043B \u043D\u043E\u043C\u0435\u0440. \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u043E\u0432\u044B\u0439 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C.");
+          return true;
+        }
+      }
+      setPending({ type: "edit", step: "name", c: p.c, newNumber: nn });
+      res.listen = true;
+      out.push((nn ? "\u041D\u043E\u0432\u044B\u0439 \u043D\u043E\u043C\u0435\u0440 " + sayNumber(nn) + "." : "\u041D\u043E\u043C\u0435\u0440 \u043E\u0441\u0442\u0430\u0432\u043B\u044F\u044E.") + " \u0422\u0435\u043F\u0435\u0440\u044C \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F \u0438\u043B\u0438 \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C.");
+      return true;
+    }
+    const nm = keep ? "" : raw.replace(/^(назови|подпиши|запиши|имя|новое имя|переименуй)( как| его| в)?\s*/i, "").replace(/[.!?]+$/, "").trim().replace(/(^|[\s-])([a-zа-яё])/g, (x, s, ch) => s + ch.toUpperCase());
+    const newNumber = p.newNumber || "", newName = nm && normName(nm) !== normName(p.c.name) ? nm : "";
+    setPending(null);
+    if (!newNumber && !newName) {
+      out.push("\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C.");
+      return true;
+    }
+    const mine = MEM.contacts.find((k) => normName(k.name) === normName(p.c.name) && digitsOf(k.number).slice(-10) === digitsOf(p.c.number).slice(-10));
+    if (mine) {
+      if (newName) mine.name = newName;
+      if (newNumber) mine.number = newNumber;
+      saveMem();
+    }
+    let ok = !!mine;
+    if (APP && APP.updateContact) {
+      try {
+        ok = APP.updateContact(p.c.name, p.c.number, newName, newNumber) || ok;
+      } catch (e) {
+      }
+      loadSysContacts();
+    }
+    out.push(ok ? "\u0413\u043E\u0442\u043E\u0432\u043E. \u041A\u043E\u043D\u0442\u0430\u043A\u0442 " + (newName || p.c.name) + ", \u043D\u043E\u043C\u0435\u0440 " + sayNumber(newNumber || p.c.number) + "." : "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0432 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043D\u043E\u0439 \u043A\u043D\u0438\u0433\u0435.");
+    return true;
+  }
   if (c.name === "_choose") {
     const p = pendingNow(), opts = p && p.options || [], t = normName(a.text);
     const ORDW = [/перв|один|^1$/, /втор|два|^2$/, /трет|три|^3$/, /четв|четыр|^4$/];
@@ -2249,7 +2660,7 @@ function contactTools(c, a, out, res) {
     }
     setPending(null);
     res.call = pick.number;
-    out.push("\u0417\u0432\u043E\u043D\u044E: " + pick.name + ".");
+    out.push("\u0417\u0432\u043E\u043D\u044E.");
     return true;
   }
   if (c.name === "_confirm") {
@@ -2258,7 +2669,7 @@ function contactTools(c, a, out, res) {
     if (a.yes) {
       setPending(null);
       res.call = p.number;
-      out.push(p.name ? "\u0417\u0432\u043E\u043D\u044E: " + p.name + "." : "\u0417\u0432\u043E\u043D\u044E \u043D\u0430 \u043D\u043E\u043C\u0435\u0440 " + sayNumber(p.number) + ".");
+      out.push("\u0417\u0432\u043E\u043D\u044E.");
       return true;
     }
     if (a.no) {
@@ -2282,14 +2693,14 @@ function contactTools(c, a, out, res) {
     if (p && p.type === "confirmCall" && same(p.number)) {
       setPending(null);
       res.call = p.number;
-      out.push(p.name ? "\u0417\u0432\u043E\u043D\u044E: " + p.name + "." : "\u0417\u0432\u043E\u043D\u044E \u043D\u0430 \u043D\u043E\u043C\u0435\u0440 " + sayNumber(n) + ".");
+      out.push("\u0417\u0432\u043E\u043D\u044E.");
       return true;
     }
     const o = p && p.type === "choose" && p.options.find((x) => same(x.number));
     if (o) {
       setPending(null);
       res.call = o.number;
-      out.push("\u0417\u0432\u043E\u043D\u044E: " + o.name + ".");
+      out.push("\u0417\u0432\u043E\u043D\u044E.");
       return true;
     }
     setPending({ type: "confirmCall", name: "", number: n });
@@ -2516,6 +2927,7 @@ function localCalls(text) {
     if (/(обычн|стандартн|плеер|простой|системн|встроенн|втор)/.test(t)) return [{ name: "music", args: { action: "play", source: "player" } }];
     if (!CMD.test(t)) return [{ name: "_say", args: { text: "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: Spotify \u0438\u043B\u0438 \u043F\u043B\u0435\u0435\u0440.", listen: true } }];
   }
+  if (p && p.type === "edit") return [{ name: "_edit", args: { text: raw } }];
   if (p && p.type === "dial") return [{ name: "call_number", args: { number: raw } }];
   if (p && p.type === "choose") return [{ name: "_choose", args: { text: raw } }];
   if (p && p.type === "who") return [{ name: p.tool, args: { name: raw } }];
@@ -2530,6 +2942,10 @@ function localCalls(text) {
     p = null;
   }
   if (/настро[йе]к/.test(t) && /(откр|покаж|зайд)/.test(t)) return [{ name: "open_settings", args: {} }];
+  if (/^(сколько|который|какое|скажи|подскажи)?\s*(сейчас\s+)?(времени|время|час)(\s+сейчас)?$/.test(t) || /(сколько\s+(сейчас\s+)?(времени|время)|который\s+(сейчас\s+)?час|какое\s+(сейчас\s+)?время)/.test(t))
+    return [{ name: "device_status", args: { what: "time" } }];
+  if (/(заряд|батаре|аккумулятор|сколько процент)/.test(t) && !/(постав|подключ|включи|режим)/.test(t)) return [{ name: "device_status", args: { what: "battery" } }];
+  if (/^(ну\s+)?(как\s+(у\s+тебя\s+)?дела|как\s+ты|как\s+поживаешь|как\s+жизнь|как\s+оно|как\s+сам)/.test(t)) return [{ name: "device_status", args: { what: "mood" } }];
   const SPOT = /(спотиф|спотик|спотеф|споти ф|spotify|spoti)/, STOCKP = /(обычн|стандартн|плеер|простой|просто музык|системн|встроенн)/;
   if (/(музык|песн|трек|плейлист)/.test(t) || SPOT.test(t) || /^пауза/.test(t) || /(плеер)/.test(t)) {
     const source = SPOT.test(t) ? "spotify" : STOCKP.test(t) ? "player" : "", make_default = /(всегда|по умолчанию)/.test(t);
@@ -2541,10 +2957,28 @@ function localCalls(text) {
   if (/камер/.test(t) && /(системн|анимац|выдвижн|настро)/.test(t)) return [{ name: "camera_setup", args: {} }];
   if (BACK_RE.test(t) && /(вид|дизайн|оформлени|стиль|внешн)/.test(t) && !/голос/.test(t)) return [{ name: "change_look", args: { back: true } }];
   if (BACK_RE.test(t) && /голос/.test(t)) return [{ name: "change_voice", args: { back: true } }];
-  if (/(мени|меня|поменя|измени|другой|другую|следующ|переключи|сделай|включи|поставь)[а-я]*\s+(вид|дизайн|оформлени|тем[уаы]|стиль|внешн|вит)/.test(t) || /^(мини|смени|сменить)[ -]?ви[дт]/.test(t) || /^(вид|дизайн|стиль|тема)\s+[а-я]+$/.test(t) || /^(сфера|пульс|галактика|неон|космос)$/.test(t)) {
-    const nm = (t.match(/(сфер|шар|пульс|волн|галактик|космос|звезд|звёзд|неон)/) || [])[1];
+  if (/(мени|меня|поменя|измени|другой|другую|следующ|переключи|сделай|включи|поставь)[а-я]*\s+(вид|дизайн|оформлени|тем[уаы]|стиль|внешн|вит)/.test(t) || /^(мини|смени|сменить)[ -]?ви[дт]/.test(t) || /^(вид|дизайн|стиль|тема)\s+[а-я0-9]+$/.test(t) || /^(сфера|пульс|галактика|неон|космос|плазма|радар|планета)$/.test(t)) {
+    const nm = (t.match(/(сфер|шар|пульс|волн|галактик|космос|звезд|звёзд|неон|плазм|капл|жидк|радар|тактич|планет|точк|3д)/) || [])[1];
     if (!nm && BACK_RE.test(t)) return [{ name: "change_look", args: { back: true } }];
-    return [{ name: "change_look", args: nm ? { name: { \u0441\u0444\u0435\u0440: "\u0421\u0444\u0435\u0440\u0430", \u0448\u0430\u0440: "\u0421\u0444\u0435\u0440\u0430", \u043F\u0443\u043B\u044C\u0441: "\u041F\u0443\u043B\u044C\u0441", \u0432\u043E\u043B\u043D: "\u041F\u0443\u043B\u044C\u0441", \u0433\u0430\u043B\u0430\u043A\u0442\u0438\u043A: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u043A\u043E\u0441\u043C\u043E\u0441: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u0437\u0432\u0435\u0437\u0434: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u0437\u0432\u0451\u0437\u0434: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u043D\u0435\u043E\u043D: "\u041D\u0435\u043E\u043D" }[nm] } : {} }];
+    return [{ name: "change_look", args: nm ? { name: {
+      \u0441\u0444\u0435\u0440: "\u0421\u0444\u0435\u0440\u0430",
+      \u0448\u0430\u0440: "\u0421\u0444\u0435\u0440\u0430",
+      \u043F\u0443\u043B\u044C\u0441: "\u041F\u0443\u043B\u044C\u0441",
+      \u0432\u043E\u043B\u043D: "\u041F\u0443\u043B\u044C\u0441",
+      \u0433\u0430\u043B\u0430\u043A\u0442\u0438\u043A: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430",
+      \u043A\u043E\u0441\u043C\u043E\u0441: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430",
+      \u0437\u0432\u0435\u0437\u0434: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430",
+      \u0437\u0432\u0451\u0437\u0434: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430",
+      \u043D\u0435\u043E\u043D: "\u041D\u0435\u043E\u043D",
+      \u043F\u043B\u0430\u0437\u043C: "\u041F\u043B\u0430\u0437\u043C\u0430",
+      \u043A\u0430\u043F\u043B: "\u041F\u043B\u0430\u0437\u043C\u0430",
+      \u0436\u0438\u0434\u043A: "\u041F\u043B\u0430\u0437\u043C\u0430",
+      \u0440\u0430\u0434\u0430\u0440: "\u0420\u0430\u0434\u0430\u0440",
+      \u0442\u0430\u043A\u0442\u0438\u0447: "\u0420\u0430\u0434\u0430\u0440",
+      \u043F\u043B\u0430\u043D\u0435\u0442: "\u041F\u043B\u0430\u043D\u0435\u0442\u0430",
+      \u0442\u043E\u0447\u043A: "\u041F\u043B\u0430\u043D\u0435\u0442\u0430",
+      "3\u0434": "\u041F\u043B\u0430\u043D\u0435\u0442\u0430"
+    }[nm] } : {} }];
   }
   if (/голос/.test(t) && /(мени|меня|поменя|измени|другой|сделай|поставь|хочу|включи|следующ)/.test(t) && !/(сообщени|запис)/.test(t))
     return [{ name: "change_voice", args: /женск/.test(t) ? { gender: "female" } : /мужск/.test(t) ? { gender: "male" } : {} }];
@@ -2568,6 +3002,10 @@ function localCalls(text) {
   }
   if ((m = t.match(/(?:есть ли|найди|поищи|покажи)\s+(?:у меня\s+)?(?:такой\s+)?контакт[а-яёa-z0-9_]*\s*(.*)$/)) || (m = t.match(/^есть ли (?:у меня )?(.+)$/))) return [{ name: "find_contact", args: { name: m[1].replace(/^(?:такой|такого|этот)\s*/, "").replace(/^контакт[а-яёa-z0-9_]*\s*/, "").trim() } }];
   if (m = t.match(/удали[а-яёa-z0-9_]*\s+контакт[а-яёa-z0-9_]*\s+(.+)$/)) return [{ name: "delete_contact", args: { name: m[1] } }];
+  if ((m = t.match(/^(?:измени|изменить|редактируй|отредактируй|исправь|исправить|переименуй|переименовать|поменяй|поменять|отредактировать)\s+(?:номер\s+(?:у\s+)?|имя\s+(?:у\s+)?)?(?:контакт[а-яё]*|у контакта)?\s*(.*)$/)) && (/контакт/.test(t) || /^(переимен|редакт|отредакт)/.test(t) || /^(измени|исправь|поменяй)[а-я]*\s+номер/.test(t)))
+    return [{ name: "edit_contact", args: { name: m[1].replace(/^(?:контакт[а-яё]*)\s*/, "").trim() } }];
+  if (/(список|перечисли|какие|прочитай|назови|покажи|все)[а-яё]*\s+(?:у меня\s+|мои\s+)?(?:есть\s+)?контакт/.test(t) || /^контакты$/.test(t)) return [{ name: "list_contacts", args: {} }];
+  if (/сколько\s+(?:у меня\s+)?(?:всего\s+)?контакт/.test(t)) return [{ name: "list_contacts", args: { count_only: true } }];
   if (/удали[а-яёa-z0-9_]*\s+все\s+заметк/.test(t)) return [{ name: "delete_notes", args: { all: true } }];
   if (m = t.match(/удали[а-яёa-z0-9_]*\s+(\d+|перв|втор|трет|четв|пят|шест|седьм|восьм|девят|десят)[а-яёa-z0-9_]*\s+заметк/)) return [{ name: "delete_notes", args: { numbers: [+m[1] || ORD[m[1]]] } }];
   if (/замет/.test(t) && /(какие|прочитай|мои|скажи|назови|список|перечисли)/.test(t)) return [{ name: "_notes", args: {} }];
@@ -2889,7 +3327,7 @@ function listenOffline() {
   APP.srStart(S.lang || "ru-RU", true);
 }
 const BACK_RE = /(верни|вернуть|вернём|верните|назад|обратно|предыдущ|прошл|прежн)/;
-const FAST = { open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1 };
+const FAST = { open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
   if (!t || t.split(/\s+/).length > 6) return null;
@@ -2899,6 +3337,8 @@ function fastCalls(text) {
   } catch (e) {
     return null;
   }
+  if (c.length === 1 && c[0].name === "_confirm" && (c[0].args.yes || c[0].args.no)) return c;
+  if (c.length === 1 && c[0].name === "_edit") return c;
   return c.length && c.every((x) => FAST[x.name]) ? c : null;
 }
 async function runLocal(text) {
@@ -2919,8 +3359,9 @@ async function handleCalls(calls, text) {
     return openSettings();
   }
   if (r.call) {
+    const n = r.call;
+    setTimeout(() => startCall(n), 350);
     await speakSeq([r.text || "\u0417\u0432\u043E\u043D\u044E."]);
-    if (state === "idle") startCall(r.call);
     return;
   }
   if (r.music && !r.text) {
@@ -2971,6 +3412,26 @@ const TOOLS = [{ functionDeclarations: [
     name: "find_contact",
     description: "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C, \u0435\u0441\u0442\u044C \u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442, \u0438 \u043D\u0430\u0439\u0442\u0438 \u043F\u043E\u0445\u043E\u0436\u0438\u0435 (\xAB\u0435\u0441\u0442\u044C \u043B\u0438 \u0443 \u043C\u0435\u043D\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0412\u0430\u0441\u044F?\xBB, \xAB\u043A\u0430\u043A\u043E\u0439 \u043D\u043E\u043C\u0435\u0440 \u0443 \u0412\u0430\u0441\u0438?\xBB).",
     parameters: { type: "object", properties: { name: { type: "string", description: "\u0418\u043C\u044F \u0432 \u0438\u043C\u0435\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u043C \u043F\u0430\u0434\u0435\u0436\u0435" } }, required: ["name"] }
+  },
+  {
+    name: "list_contacts",
+    description: "\u0421\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432: \xAB\u0441\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB, \xAB\u043A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0443 \u043C\u0435\u043D\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB (count_only=true). \u041F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0441\u0430\u043C\u043E \u0441\u043A\u0430\u0436\u0435\u0442 \u0447\u0438\u0441\u043B\u043E \u0438 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0435\u0442 \u0438\u043C\u0435\u043D\u0430.",
+    parameters: { type: "object", properties: { count_only: { type: "boolean", description: "true \u2014 \u0441\u043F\u0440\u043E\u0441\u0438\u043B\u0438 \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u043A\u043E\u043B\u044C\u043A\u043E" } } }
+  },
+  {
+    name: "edit_contact",
+    description: "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C / \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u0442\u044C \u043A\u043E\u043D\u0442\u0430\u043A\u0442: \xAB\u0438\u0437\u043C\u0435\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0412\u0430\u0441\u044F\xBB, \xAB\u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u0443\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB, \xAB\u0438\u0441\u043F\u0440\u0430\u0432\u044C \u043D\u043E\u043C\u0435\u0440 \u0443 \u041F\u0435\u0442\u0438\xBB. name \u2014 \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430. \u0414\u0430\u043B\u044C\u0448\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0441\u0430\u043C\u043E \u0441\u043F\u0440\u043E\u0441\u0438\u0442 \u043D\u043E\u0432\u044B\u0439 \u043D\u043E\u043C\u0435\u0440, \u043F\u043E\u0442\u043E\u043C \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F.",
+    parameters: { type: "object", properties: { name: { type: "string", description: "\u0418\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u043C\u0435\u043D\u044F\u0435\u043C" } } }
+  },
+  {
+    name: "edit_contact_answer",
+    description: "\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u0432\u043E \u0432\u0440\u0435\u043C\u044F \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 (\u043D\u043E\u0432\u044B\u0439 \u043D\u043E\u043C\u0435\u0440, \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F \u0438\u043B\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB). \u0412\u044B\u0437\u044B\u0432\u0430\u0439, \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u0433\u0434\u0430 \u0438\u0434\u0451\u0442 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430.",
+    parameters: { type: "object", properties: { text: { type: "string", description: "\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E (\u043D\u043E\u043C\u0435\u0440 \u2014 \u0446\u0438\u0444\u0440\u0430\u043C\u0438)" } }, required: ["text"] }
+  },
+  {
+    name: "device_status",
+    description: "\u0427\u0430\u0441\u044B \u0438 \u0437\u0430\u0440\u044F\u0434: \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\xBB, \xAB\u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0447\u0430\u0441\xBB (what=time); \xAB\u043A\u0430\u043A\u043E\u0439 \u0437\u0430\u0440\u044F\u0434\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432 \u0431\u0430\u0442\u0430\u0440\u0435\u0438\xBB (what=battery); \xAB\u043A\u0430\u043A \u0434\u0435\u043B\u0430\xBB, \xAB\u043A\u0430\u043A \u0442\u044B\xBB (what=mood \u2014 \u0441\u043A\u0430\u0436\u0435\u0442: \u0432\u0441\u0451 \u0445\u043E\u0440\u043E\u0448\u043E \u0438 \u0437\u0430\u0440\u044F\u0434).",
+    parameters: { type: "object", properties: { what: { type: "string", enum: ["time", "battery", "mood"] } }, required: ["what"] }
   },
   {
     name: "delete_contact",
@@ -3053,7 +3514,7 @@ const TOOLS = [{ functionDeclarations: [
     name: "change_look",
     description: "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u043D\u0435\u0448\u043D\u0438\u0439 \u0432\u0438\u0434 (\u0434\u0438\u0437\u0430\u0439\u043D) \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F: \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB, \xAB\u0432\u0438\u0434 \u043D\u0435\u043E\u043D\xBB, \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB (back).",
     parameters: { type: "object", properties: {
-      name: { type: "string", enum: ["\u0421\u0444\u0435\u0440\u0430", "\u041F\u0443\u043B\u044C\u0441", "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", "\u041D\u0435\u043E\u043D"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0432\u0438\u0434 (\u043A\u043E\u0441\u043C\u043E\u0441/\u0437\u0432\u0451\u0437\u0434\u044B = \u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430, \u0448\u0430\u0440 = \u0421\u0444\u0435\u0440\u0430, \u0432\u043E\u043B\u043D\u044B = \u041F\u0443\u043B\u044C\u0441); \u0438\u043D\u0430\u0447\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439" },
+      name: { type: "string", enum: ["\u0421\u0444\u0435\u0440\u0430", "\u041F\u0443\u043B\u044C\u0441", "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", "\u041D\u0435\u043E\u043D", "\u041F\u043B\u0430\u0437\u043C\u0430", "\u0420\u0430\u0434\u0430\u0440", "\u041F\u043B\u0430\u043D\u0435\u0442\u0430"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0432\u0438\u0434 (\u043A\u043E\u0441\u043C\u043E\u0441/\u0437\u0432\u0451\u0437\u0434\u044B = \u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430, \u0448\u0430\u0440 = \u0421\u0444\u0435\u0440\u0430, \u0432\u043E\u043B\u043D\u044B = \u041F\u0443\u043B\u044C\u0441, \u043A\u0430\u043F\u043B\u044F/\u0436\u0438\u0434\u043A\u043E\u0441\u0442\u044C = \u041F\u043B\u0430\u0437\u043C\u0430, \u0442\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439/\u043A\u0440\u0430\u0441\u043D\u044B\u0439 = \u0420\u0430\u0434\u0430\u0440, \u0442\u043E\u0447\u043A\u0438/3D = \u041F\u043B\u0430\u043D\u0435\u0442\u0430); \u0438\u043D\u0430\u0447\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439" },
       back: { type: "boolean", description: "true \u2014 \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB, \xAB\u043D\u0430\u0437\u0430\u0434\xBB: \u043B\u0438\u0441\u0442\u0430\u0435\u043C \u0432 \u043E\u0431\u0440\u0430\u0442\u043D\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443" }
     } }
   },
@@ -3419,6 +3880,7 @@ function systemPrompt() {
     "\u2014 \xAB\u0441\u043E\u0445\u0440\u0430\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 save_contact; \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 <\u0438\u043C\u044F>\xBB \u2192 call_contact; \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 \u043D\u0430 \u043D\u043E\u043C\u0435\u0440 \u2026\xBB \u2192 call_number; \xAB\u0435\u0441\u0442\u044C \u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u2026\xBB \u2192 find_contact; \xAB\u0443\u0434\u0430\u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 delete_contact; \u0435\u0441\u043B\u0438 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0438\u043C\u044F \u043D\u0435 \u043D\u0430\u0437\u0432\u0430\u043D \u2014 \u0432\u0441\u0451 \u0440\u0430\u0432\u043D\u043E \u0441\u0440\u0430\u0437\u0443 \u0432\u044B\u0437\u043E\u0432\u0438 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u0441 \u043F\u0443\u0441\u0442\u044B\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435\u043C (\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0441\u0430\u043C\u043E \u043F\u0435\u0440\u0435\u0441\u043F\u0440\u043E\u0441\u0438\u0442);",
     "\u2014 \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438\xBB \u2192 open_settings; \xAB\u043D\u043E\u0432\u044B\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\xBB, \xAB\u0437\u0430\u0431\u0443\u0434\u044C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\xBB \u2192 new_dialog.",
     "\u2014 \xAB\u043E\u0442\u043A\u0440\u043E\u0439 / \u0437\u0430\u043F\u0443\u0441\u0442\u0438 <\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435>\xBB (YouTube, \u0442\u0435\u043B\u0435\u0444\u043E\u043D, \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C, \u0433\u0430\u043B\u0435\u0440\u0435\u044F, \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0447\u0430\u0441\u043E\u0432\u2026) \u2192 open_app \u0441 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u041F\u0420\u0418\u041B\u041E\u0416\u0415\u041D\u0418\u042F \u041D\u0410 \u0427\u0410\u0421\u0410\u0425;",
+    "\u2014 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\xBB, \xAB\u043A\u0430\u043A\u043E\u0439 \u0437\u0430\u0440\u044F\u0434\xBB, \xAB\u043A\u0430\u043A \u0434\u0435\u043B\u0430\xBB \u2192 device_status; \xAB\u0441\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB \u2192 list_contacts; \xAB\u0438\u0437\u043C\u0435\u043D\u0438 / \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u0443\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 edit_contact;",
     "\u2014 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB \u2192 change_look; \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB \u2192 change_look \u0441 back=true; \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u043C\u0443\u0436\u0441\u043A\u043E\u0439/\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice; \xAB\u0432\u0435\u0440\u043D\u0438 \u0433\u043E\u043B\u043E\u0441 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u043E\u0448\u043B\u044B\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice \u0441 back=true.",
     "\u0415\u0441\u043B\u0438 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E\u0442 \u043F\u0440\u043E \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440\u044B \u0438\u043B\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u043D\u0438\u0436\u0435: \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438 \u0412\u0421\u0415 \u043F\u0443\u043D\u043A\u0442\u044B \u043F\u043E \u043D\u043E\u043C\u0435\u0440\u0430\u043C (\u0438 \u0442\u0430\u0439\u043C\u0435\u0440\u044B, \u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F).",
     memContext(),
@@ -4392,7 +4854,7 @@ async function ask(wavBytes, mime, opts) {
   const t0 = performance.now();
   let tText = 0, tSound = 0, geminiDone = false;
   livePrewarm();
-  if (mime === "audio/wav" && APP && voskReady() && !opts.image && !pending) {
+  if (mime === "audio/wav" && APP && voskReady() && !opts.image && (!pendingNow() || /^(confirmCall|edit)$/.test(pending.type))) {
     voskText(wavBytes).then((v) => {
       if (geminiDone || ac.signal.aborted || job !== ac || !v.text) return;
       const fc = fastCalls(v.text);
@@ -4487,8 +4949,11 @@ async function ask(wavBytes, mime, opts) {
       if (r.call) {
         speaker.push(r.text || "\u0417\u0432\u043E\u043D\u044E.");
         speaker.end();
+        const n = r.call;
+        setTimeout(() => {
+          if (!ac.signal.aborted) startCall(n);
+        }, 350);
         await speaker.done;
-        if (!ac.signal.aborted) startCall(r.call);
         return;
       }
       speaker.push(r.text || "\u0413\u043E\u0442\u043E\u0432\u043E.");
