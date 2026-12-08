@@ -1,7 +1,7 @@
 // Кэш оболочки приложения, чтобы оно быстро открывалось. Запросы к Gemini не кэшируются.
-const CACHE = "gemini-watch-v40";
+const CACHE = "gemini-watch-v41-flat";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest",
-  "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
+  "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

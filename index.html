@@ -98,6 +98,12 @@
     -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - var(--s) * .016), #000 calc(100% - var(--s) * .013));
     mask: radial-gradient(circle closest-side, transparent calc(100% - var(--s) * .016), #000 calc(100% - var(--s) * .013)); }
   #prog.on { opacity: 1; }
+  /* другие виды рисуются на холсте; шар становится прозрачной кнопкой поверх */
+  #viz { position: absolute; z-index: 1; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+  html:not(.look-orb) #viz { display: block; }
+  html:not(.look-orb) #aura, html:not(.look-orb) #bars, html:not(.look-orb) #btn #swirl, html:not(.look-orb) #btn #icon { display: none; }
+  html:not(.look-orb) #btn { background: transparent; box-shadow: none; }
+  html:not(.look-orb) #btn::after { display: none; }
   #photoIn { position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; background-size: cover; background-position: center;
     opacity: 0; transition: opacity .3s; pointer-events: none; }
   #photoIn { z-index: 2; }
@@ -219,6 +225,7 @@
   <div id="prog"></div>
   <div id="aura"></div>
   <div id="bars"></div>
+  <canvas id="viz"></canvas>
   <button id="btn" aria-label="Задать вопрос"><span id="swirl"></span><span id="photoIn"></span><span id="icon"></span></button>
   <div id="status">Нажмите и спросите</div>
   <div id="cam"><video id="camVideo" playsinline muted autoplay poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div id="camShot"></div>
@@ -245,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v40</span></h2>
+    <h2>Настройки <span class="ver">v41</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -441,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "40";
+const APP_VERSION = "41";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -517,8 +524,8 @@ function setState(s, text) {
     state = s;
     document.body.className = s;
     if (!icon.innerHTML) icon.innerHTML = ICONS[STATE_ICON[s]];
-    visKick();
   }
+  visKick();
   if (text !== void 0) statusEl.textContent = text;
 }
 let micLevel = 0, visRaf = 0, visSm = 0, visLast = 0, outAn = null, outBuf = null;
@@ -552,15 +559,238 @@ function outLevel() {
   }
   return Math.sqrt(s / outBuf.length);
 }
+const LOOKS = [{ id: "orb", name: "\u0421\u0444\u0435\u0440\u0430" }, { id: "pulse", name: "\u041F\u0443\u043B\u044C\u0441" }, { id: "galaxy", name: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430" }, { id: "neon", name: "\u041D\u0435\u043E\u043D" }];
+let lookIdx = Math.max(0, LOOKS.findIndex((l) => l.id === localStorage.getItem("gw_look")));
+const viz = $("viz"), vg = viz.getContext("2d");
+let VW = 0;
+function vizResize() {
+  const r = $("face").getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+  VW = Math.max(120, Math.min(520, Math.round(r.width * d)));
+  viz.width = viz.height = VW;
+}
+function applyLook() {
+  document.documentElement.className = "look-" + LOOKS[lookIdx].id;
+  vizResize();
+  if (vg) vg.clearRect(0, 0, VW, VW);
+  visIdle();
+  visKick();
+}
+function setLook(i) {
+  lookIdx = (i + LOOKS.length) % LOOKS.length;
+  localStorage.setItem("gw_look", LOOKS[lookIdx].id);
+  applyLook();
+}
+addEventListener("resize", () => {
+  vizResize();
+});
+const PAL = {
+  idle: ["#4f8cff", "#9b6bff", "#4fd1ff"],
+  listening: ["#ff4f7b", "#ff9a3d", "#ffd36b"],
+  thinking: ["#6a7dff", "#d05cff", "#ff6fa8"],
+  speaking: ["#19d3b0", "#4fc3ff", "#7affc4"],
+  error: ["#ff3b4f", "#ff7a7a", "#ff3b4f"]
+};
+const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const PALR = {};
+for (const k in PAL) PALR[k] = PAL[k].map(hexRgb);
+let curC = PALR.idle.map((c) => c.slice());
+const rgba = (c, a) => "rgba(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")";
+const TAU = Math.PI * 2;
+const V = { rip: [], lastSpawn: 0, parts: null, rot: 0 };
+function drawPulse(t, dt, st, L, C) {
+  const g = vg, W = VW, c = W / 2, R = W / 2;
+  g.clearRect(0, 0, W, W);
+  const iv = st === "listening" ? Math.max(0.16, 0.6 - L * 0.9) : st === "speaking" ? 0.42 : st === "thinking" ? 1e9 : 1.5;
+  if (t - V.lastSpawn > iv) {
+    V.lastSpawn = t;
+    V.rip.push({ b: t, s: st === "listening" ? 0.35 + L * 1.2 : st === "speaking" ? 0.45 + L : 0.4 });
+  }
+  const r0 = R * 0.2 * (st === "thinking" ? 0.75 + 0.08 * Math.sin(t * 6) : 1 + L * 0.45), rMax = R * 0.94, sp = st === "listening" ? 0.6 : 0.33;
+  V.rip = V.rip.filter((p) => {
+    const r = r0 + (t - p.b) * sp * R;
+    if (r > rMax) return false;
+    const k = 1 - (r - r0) / (rMax - r0);
+    g.beginPath();
+    g.arc(c, c, r, 0, TAU);
+    g.strokeStyle = rgba(C[1], k * Math.min(1, p.s));
+    g.lineWidth = W * (4e-3 + 0.016 * k * Math.min(1, p.s));
+    g.stroke();
+    return true;
+  });
+  let gr = g.createRadialGradient(c, c, 0, c, c, r0 * 2.2);
+  gr.addColorStop(0, rgba(C[2], 0.9));
+  gr.addColorStop(0.4, rgba(C[0], 0.55));
+  gr.addColorStop(1, rgba(C[0], 0));
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(c, c, r0 * 2.2, 0, TAU);
+  g.fill();
+  gr = g.createRadialGradient(c - r0 * 0.3, c - r0 * 0.35, 0, c, c, r0);
+  gr.addColorStop(0, "rgba(255,255,255,0.95)");
+  gr.addColorStop(0.55, rgba(C[2], 0.95));
+  gr.addColorStop(1, rgba(C[0], 0.95));
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(c, c, r0, 0, TAU);
+  g.fill();
+  if (st === "thinking") {
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 10; j++) {
+      const a = t * 3.4 + k * TAU / 3 - j * 0.085, rr = R * 0.45;
+      g.beginPath();
+      g.arc(c + Math.cos(a) * rr, c + Math.sin(a) * rr, W * Math.max(3e-3, 0.022 - j * 2e-3), 0, TAU);
+      g.fillStyle = rgba(C[k], 1 - j / 10);
+      g.fill();
+    }
+  }
+  if (st === "speaking") {
+    const w = R * 0.7;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      for (let x = -w; x <= w; x += W / 80) {
+        const env = Math.cos(x / w * Math.PI / 2), y = Math.sin(x / (W * 0.045) + t * (6 + k * 2.1) + k * 2) * env * R * (0.04 + L * 0.3) * (1 - k * 0.22);
+        x === -w ? g.moveTo(c + x, c + y) : g.lineTo(c + x, c + y);
+      }
+      g.strokeStyle = rgba(k ? C[k] : [255, 255, 255], 0.9 - k * 0.15);
+      g.lineWidth = W * (9e-3 - k * 2e-3);
+      g.stroke();
+    }
+  }
+}
+function drawGalaxy(t, dt, st, L, C) {
+  const g = vg, W = VW, c = W / 2, R = W / 2;
+  if (!V.parts) {
+    V.parts = [];
+    for (let i = 0; i < 80; i++) V.parts.push({ a: Math.random() * TAU, r: 0.27 + Math.random() * 0.22, w: 0.25 + Math.random() * 0.45, s: 4e-3 + Math.random() * 8e-3, ph: Math.random() * TAU, ci: i % 3 });
+  }
+  g.fillStyle = "rgba(0,0,0," + (st === "thinking" ? 0.22 : 0.32) + ")";
+  g.fillRect(0, 0, W, W);
+  const mult = st === "listening" ? 1.5 + L * 4 : st === "thinking" ? 5 : st === "speaking" ? 1.6 : 0.8;
+  for (const p of V.parts) {
+    p.a += p.w * dt * mult;
+    let r;
+    if (st === "listening") r = p.r + L * 0.24 * (0.5 + 0.5 * Math.sin(p.ph + t * 5));
+    else if (st === "thinking") r = 0.1 + (1 - (t * 0.45 + p.ph / TAU) % 1) * 0.4;
+    else if (st === "speaking") r = 0.38 + Math.sin(p.a * 6 + t * 6) * (0.03 + L * 0.12) + (p.r - 0.38) * 0.25;
+    else r = p.r + 0.012 * Math.sin(t * 1.3 + p.ph);
+    const x = c + Math.cos(p.a) * r * R, y = c + Math.sin(p.a) * r * R, s = p.s * W * (1 + (st === "listening" ? L * 1.6 : 0));
+    g.fillStyle = rgba(C[p.ci], 0.55 + 0.45 * Math.sin(t * 3 + p.ph));
+    g.beginPath();
+    g.arc(x, y, s, 0, TAU);
+    g.fill();
+  }
+  V.rot += dt * (st === "thinking" ? 5 : 0.4);
+  const sz = R * 0.15 * (1 + L * 0.6 + (st === "idle" ? 0.06 * Math.sin(t * 2) : 0));
+  const gr = g.createRadialGradient(c, c, 0, c, c, sz * 2.4);
+  gr.addColorStop(0, rgba(C[2], 0.5));
+  gr.addColorStop(1, rgba(C[0], 0));
+  g.fillStyle = gr;
+  g.beginPath();
+  g.arc(c, c, sz * 2.4, 0, TAU);
+  g.fill();
+  g.save();
+  g.translate(c, c);
+  g.rotate(V.rot);
+  g.beginPath();
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    g.lineTo(Math.cos(a) * sz, Math.sin(a) * sz);
+    g.quadraticCurveTo(0, 0, Math.cos(a + Math.PI / 2) * sz, Math.sin(a + Math.PI / 2) * sz);
+  }
+  g.fillStyle = "#fff";
+  g.fill();
+  g.restore();
+}
+function neonStroke(col, w) {
+  const g = vg;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.strokeStyle = rgba(col, 0.18);
+  g.lineWidth = w * 3.4;
+  g.stroke();
+  g.strokeStyle = rgba(col, 1);
+  g.lineWidth = w;
+  g.stroke();
+  g.strokeStyle = "rgba(255,255,255,0.75)";
+  g.lineWidth = w * 0.35;
+  g.stroke();
+}
+function drawNeon(t, dt, st, L, C) {
+  const g = vg, W = VW, c = W / 2, R = W / 2, rr = R * 0.42, lw = W * 0.011;
+  g.clearRect(0, 0, W, W);
+  if (st === "listening") {
+    g.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const a = i / 120 * TAU, d = R * L * 0.15 * (Math.sin(a * 5 + t * 7) * 0.6 + Math.sin(a * 9 - t * 11) * 0.4) * (0.6 + 0.4 * Math.sin(a * 2 + t * 2));
+      const x = c + Math.cos(a) * (rr + d), y = c + Math.sin(a) * (rr + d);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.closePath();
+    neonStroke(C[0], lw);
+  } else if (st === "thinking") {
+    g.beginPath();
+    g.arc(c, c, rr, 0, TAU);
+    g.strokeStyle = rgba(C[0], 0.15);
+    g.lineWidth = lw;
+    g.stroke();
+    g.beginPath();
+    g.arc(c, c, rr, t * 4, t * 4 + 2.2);
+    neonStroke(C[1], lw * 1.2);
+    g.beginPath();
+    g.arc(c, c, rr * 0.8, -t * 3, -t * 3 + 2.2);
+    neonStroke(C[2], lw);
+  } else {
+    g.beginPath();
+    g.arc(c, c, rr * (1 + 0.012 * Math.sin(t * 1.6)), 0, TAU);
+    neonStroke(C[0], lw * (st === "speaking" ? 0.6 : 0.8));
+    if (st !== "speaking") {
+      g.beginPath();
+      g.arc(c, c, rr, t * 0.9, t * 0.9 + 0.8);
+      neonStroke(C[2], lw * 1.3);
+    }
+  }
+  if (st === "speaking") {
+    for (let k = 0; k < 7; k++) {
+      const hgt = R * (0.05 + L * 0.42 * (0.45 + 0.55 * Math.abs(Math.sin(t * 8 + k * 1.3)))) * (1 - Math.abs(k - 3) * 0.13), x = c + (k - 3) * R * 0.085;
+      g.beginPath();
+      g.moveTo(x, c - hgt / 2);
+      g.lineTo(x, c + hgt / 2);
+      neonStroke(C[k % 3], lw * 1.1);
+    }
+  } else if (st === "thinking") {
+    for (let k = 0; k < 3; k++) {
+      const a = 0.5 + 0.5 * Math.sin(t * 6 - k * 0.9);
+      g.beginPath();
+      g.arc(c + (k - 1) * R * 0.11, c, W * 0.016 * (0.6 + a * 0.6), 0, TAU);
+      g.fillStyle = rgba(C[k], 0.4 + 0.6 * a);
+      g.fill();
+    }
+  } else {
+    const s = R * 0.16 * (1 + L * 0.35);
+    g.beginPath();
+    g.moveTo(c, c - s * 0.85);
+    g.lineTo(c, c - s * 0.05);
+    neonStroke([255, 255, 255], s * 0.5);
+    g.beginPath();
+    g.arc(c, c - s * 0.25, s * 0.62, 0.15, Math.PI - 0.15);
+    neonStroke(C[0], lw * 0.8);
+    g.beginPath();
+    g.moveTo(c, c + s * 0.37);
+    g.lineTo(c, c + s * 0.7);
+    neonStroke(C[0], lw * 0.8);
+  }
+}
+const DRAW = { pulse: drawPulse, galaxy: drawGalaxy, neon: drawNeon };
 function visFrame(ts) {
   visRaf = 0;
-  const st = state, active = st === "listening" || st === "speaking" || st === "thinking";
-  if (!active || document.hidden) {
-    visIdle();
+  const st = state, look = LOOKS[lookIdx].id, active = st === "listening" || st === "speaking" || st === "thinking";
+  const hidden = document.hidden || $("cam").classList.contains("open") || $("settings").classList.contains("open");
+  if (look === "orb" ? !active || hidden : hidden) {
+    if (look === "orb") visIdle();
     return;
   }
   visRaf = requestAnimationFrame(visFrame);
-  if (ts - visLast < 33) return;
+  if (ts - visLast < (active ? 33 : 66)) return;
+  const dt = Math.min(0.1, (ts - visLast) / 1e3);
   visLast = ts;
   const t = ts / 1e3;
   let target = 0;
@@ -570,6 +800,15 @@ function visFrame(ts) {
     target = o > 4e-3 ? Math.min(1, o * 4) : 0.28 + 0.18 * Math.sin(t * 8.3) * Math.sin(t * 2.1);
   }
   visSm += (target - visSm) * (target > visSm ? 0.45 : 0.18);
+  if (look !== "orb") {
+    const P = PALR[st] || PALR.idle;
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 3; j++) curC[k][j] += (P[k][j] - curC[k][j]) * 0.12;
+    try {
+      DRAW[look](t, dt, st, visSm, curC);
+    } catch (e) {
+    }
+    return;
+  }
   const head = t * 0.9 % 1 * BAR_N;
   for (let i = 0; i < BAR_N; i++) {
     let k;
@@ -597,6 +836,7 @@ function visKick() {
   if (!visRaf) visRaf = requestAnimationFrame(visFrame);
 }
 document.addEventListener("visibilitychange", visKick);
+applyLook();
 function vibrate(ms) {
   try {
     navigator.vibrate && navigator.vibrate(ms);
@@ -1721,6 +1961,146 @@ function wordDist(q, n) {
   if (a.length >= 4 && b.startsWith(a) || b.length >= 4 && a.startsWith(b)) return 0.5;
   return lev(a, b) / Math.max(1, Math.min(a.length, b.length) / 3);
 }
+let appsCache = null, appsAt = 0;
+function appList() {
+  if (!APP || !APP.apps) return [];
+  if (!appsCache || Date.now() - appsAt > 6e4) {
+    try {
+      appsCache = JSON.parse(APP.apps()) || [];
+    } catch (e) {
+      appsCache = [];
+    }
+    appsAt = Date.now();
+  }
+  return appsCache;
+}
+const TRA = {
+  \u0430: "a",
+  \u0431: "b",
+  \u0432: "v",
+  \u0433: "g",
+  \u0434: "d",
+  \u0435: "e",
+  \u0451: "e",
+  \u0436: "zh",
+  \u0437: "z",
+  \u0438: "i",
+  \u0439: "i",
+  \u043A: "k",
+  \u043B: "l",
+  \u043C: "m",
+  \u043D: "n",
+  \u043E: "o",
+  \u043F: "p",
+  \u0440: "r",
+  \u0441: "s",
+  \u0442: "t",
+  \u0443: "u",
+  \u0444: "f",
+  \u0445: "h",
+  \u0446: "ts",
+  \u0447: "ch",
+  \u0448: "sh",
+  \u0449: "sh",
+  \u044A: "",
+  \u044B: "i",
+  \u044C: "",
+  \u044D: "e",
+  \u044E: "yu",
+  \u044F: "ya",
+  \u04D9: "a",
+  \u0493: "g",
+  \u049B: "k",
+  \u04A3: "n",
+  \u04E9: "o",
+  \u04B1: "u",
+  \u04AF: "u",
+  \u04BB: "h",
+  \u0456: "i"
+};
+function appSkel(s) {
+  s = String(s).toLowerCase().replace(/[а-яёәғқңөұүһі]/g, (ch) => TRA[ch] !== void 0 ? TRA[ch] : ch).replace(/[^a-z0-9]/g, "");
+  s = s.replace(/ph/g, "f").replace(/ck/g, "k").replace(/kh/g, "h").replace(/ch/g, "h").replace(/sh|zh/g, "s").replace(/ts/g, "s").replace(/c/g, "k").replace(/q/g, "k").replace(/w/g, "v").replace(/x/g, "ks").replace(/([bdfgklmnprstvz])h/g, "$1");
+  return s.charAt(0).replace(/[aeiouy]/, "") + s.slice(1).replace(/[aeiouy]/g, "").replace(/(.)\1+/g, "$1");
+}
+const APP_SYN = {
+  \u0442\u0435\u043B\u0435\u0444\u043E\u043D: ["phone", "dialer", "\u0442\u0435\u043B\u0435\u0444\u043E\u043D", "\u0437\u0432\u043E\u043D\u043A\u0438", "\u0432\u044B\u0437\u043E\u0432"],
+  \u0437\u0432\u043E\u043D\u043A\u0438: ["phone", "dialer", "\u0442\u0435\u043B\u0435\u0444\u043E\u043D"],
+  \u043A\u0430\u043C\u0435\u0440\u0430: ["camera", "\u043A\u0430\u043C\u0435\u0440\u0430"],
+  \u043A\u0430\u043C\u0435\u0440\u0443: ["camera", "\u043A\u0430\u043C\u0435\u0440\u0430"],
+  \u0433\u0430\u043B\u0435\u0440\u0435\u044F: ["gallery", "photos", "\u0433\u0430\u043B\u0435\u0440\u0435\u044F", "\u0444\u043E\u0442\u043E", "\u0430\u043B\u044C\u0431\u043E\u043C"],
+  \u0433\u0430\u043B\u0435\u0440\u0435\u044E: ["gallery", "photos", "\u0433\u0430\u043B\u0435\u0440\u0435\u044F", "\u0444\u043E\u0442\u043E"],
+  \u0444\u043E\u0442\u043E: ["gallery", "photos", "\u0444\u043E\u0442\u043E", "\u0433\u0430\u043B\u0435\u0440\u0435\u044F"],
+  \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0438: ["gallery", "photos", "\u0444\u043E\u0442\u043E"],
+  \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438: ["settings", "\u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438"],
+  \u0447\u0430\u0441\u044B: ["clock", "\u0447\u0430\u0441\u044B", "deskclock"],
+  \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A: ["clock", "\u0447\u0430\u0441\u044B", "\u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A", "deskclock"],
+  \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F: ["messag", "mms", "sms", "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F"],
+  \u0441\u043C\u0441: ["messag", "mms", "sms", "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F"],
+  \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B: ["contacts", "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B"],
+  \u0431\u0440\u0430\u0443\u0437\u0435\u0440: ["chrome", "browser", "\u0431\u0440\u0430\u0443\u0437\u0435\u0440"],
+  \u0445\u0440\u043E\u043C: ["chrome"],
+  \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442: ["chrome", "browser", "\u0431\u0440\u0430\u0443\u0437\u0435\u0440"],
+  \u043C\u0443\u0437\u044B\u043A\u0430: ["music", "\u043C\u0443\u0437\u044B\u043A\u0430", "\u043F\u043B\u0435\u0435\u0440"],
+  \u043F\u043B\u0435\u0435\u0440: ["music", "player", "\u043F\u043B\u0435\u0435\u0440"],
+  \u043A\u0430\u043B\u044C\u043A\u0443\u043B\u044F\u0442\u043E\u0440: ["calculator", "\u043A\u0430\u043B\u044C\u043A\u0443\u043B\u044F\u0442\u043E\u0440"],
+  \u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C: ["calendar", "\u043A\u0430\u043B\u0435\u043D\u0434\u0430\u0440\u044C"],
+  \u043A\u0430\u0440\u0442\u044B: ["maps", "\u043A\u0430\u0440\u0442\u044B"],
+  \u043F\u043E\u0433\u043E\u0434\u0430: ["weather", "\u043F\u043E\u0433\u043E\u0434\u0430"],
+  \u043C\u0430\u0440\u043A\u0435\u0442: ["vending", "play store", "\u043C\u0430\u0440\u043A\u0435\u0442", "market"],
+  "\u043F\u043B\u0435\u0439 \u043C\u0430\u0440\u043A\u0435\u0442": ["vending", "play store", "market"],
+  "\u0433\u0443\u0433\u043B \u043F\u043B\u0435\u0439": ["vending", "play store"],
+  \u043C\u0430\u0433\u0430\u0437\u0438\u043D: ["vending", "store", "\u043C\u0430\u0433\u0430\u0437\u0438\u043D"],
+  \u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D: ["recorder", "\u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D", "\u0437\u0430\u043F\u0438\u0441\u044C"],
+  \u0444\u043E\u043D\u0430\u0440\u0438\u043A: ["flashlight", "torch", "\u0444\u043E\u043D\u0430\u0440\u0438\u043A"],
+  \u0444\u0430\u0439\u043B\u044B: ["files", "file", "\u0444\u0430\u0439\u043B\u044B", "\u043F\u0440\u043E\u0432\u043E\u0434\u043D\u0438\u043A"],
+  \u043F\u0440\u043E\u0432\u043E\u0434\u043D\u0438\u043A: ["files", "file", "\u043F\u0440\u043E\u0432\u043E\u0434\u043D\u0438\u043A"],
+  \u0448\u0430\u0433\u043E\u043C\u0435\u0440: ["step", "pedometer", "\u0448\u0430\u0433\u043E\u043C\u0435\u0440", "fit"],
+  \u043F\u0443\u043B\u044C\u0441: ["heart", "\u043F\u0443\u043B\u044C\u0441"],
+  \u0432\u0430\u0442\u0441\u0430\u043F: ["whatsapp"],
+  \u0432\u0430\u0446\u0430\u043F: ["whatsapp"],
+  \u0432\u043E\u0442\u0441\u0430\u043F: ["whatsapp"],
+  \u0442\u0435\u043B\u0435\u0433\u0430: ["telegram"],
+  \u0442\u0438\u043A\u0442\u043E\u043A: ["tiktok", "musically"],
+  "\u0442\u0438\u043A \u0442\u043E\u043A": ["tiktok", "musically"],
+  \u0432\u043A: ["vkontakte", "com.vk", "\u0432\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0435"],
+  \u0432\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0435: ["vkontakte", "com.vk"],
+  \u044E\u0442\u0443\u0431: ["youtube"],
+  "\u044E\u0442\u0443\u0431 \u043C\u0443\u0437\u044B\u043A\u0430": ["youtube music", "apps.youtube.music"]
+};
+function findApp(q) {
+  const list = appList();
+  if (!list.length) return null;
+  const nq = normName(q).replace(/^(?:приложение|программу|программа|апп)\s+/, "").replace(/\s+(?:приложение|пожалуйста)$/, "").trim();
+  if (!nq) return null;
+  const sq = appSkel(nq), syn = APP_SYN[nq] || APP_SYN[nq.replace(/у$/, "\u0430")] || [];
+  let best = null, bs = 99;
+  for (const a of list) {
+    const nl = normName(a.l), sl = appSkel(a.l), pk = a.p.toLowerCase();
+    let s = 99;
+    if (nl === nq) s = 0;
+    else if (syn.some((w) => nl === w)) s = 0.5;
+    else if (sq && sl === sq) s = 1;
+    else if (syn.some((w) => nl.indexOf(w) >= 0 || pk.indexOf(w.replace(/ /g, "")) >= 0)) s = 1.5;
+    else if (nq.length >= 3 && (nl.indexOf(nq) === 0 || (" " + nl).indexOf(" " + nq) >= 0)) s = 2;
+    else if (nq.length >= 4 && nq.indexOf(nl) >= 0 && nl.length >= 3) s = 2.5;
+    else if (sq.length >= 3 && sl.length >= 3 && (sl.indexOf(sq) === 0 || sq.indexOf(sl) === 0)) s = 3;
+    else if (sq.length >= 3 && sl.length >= 3 && lev(sq, sl) <= (sq.length >= 5 ? 1 : 0)) s = 3.5;
+    if (s < bs || s === bs && best && a.l.length < best.l.length) {
+      bs = s;
+      best = a;
+    }
+  }
+  return bs < 99 ? best : null;
+}
+function appsContext() {
+  const l = appList();
+  if (!l.length) return "";
+  return "\u041F\u0420\u0418\u041B\u041E\u0416\u0415\u041D\u0418\u042F \u041D\u0410 \u0427\u0410\u0421\u0410\u0425 (\u0434\u043B\u044F open_app): " + l.map((a) => a.l).filter((x, i, arr) => arr.indexOf(x) === i).slice(0, 150).join(", ");
+}
+function voiceList() {
+  return Array.from($("sVoice").options).map((o) => ({ v: o.value, t: o.textContent, fem: /— Ж/.test(o.textContent), desc: (o.textContent.split(", ")[1] || "").trim() }));
+}
 function matchContacts(q) {
   const qw = nameWords(q);
   if (!qw.length) return [];
@@ -1735,6 +2115,17 @@ function matchContacts(q) {
     }
     return { c, s: s / qw.length };
   }).filter((x) => x && x.s <= 3).sort((x, y) => x.s - y.s);
+}
+function startApp(app) {
+  vibrate(50);
+  setState("idle", "\u2197 " + app.l);
+  try {
+    APP.openApp(app.p, app.c || "");
+  } catch (e) {
+  }
+  setTimeout(() => {
+    if (state === "idle") setState("idle", IDLE_TEXT());
+  }, 3e3);
 }
 let lastMusicPkg = "";
 function startMusic(m) {
@@ -2139,6 +2530,17 @@ function localCalls(text) {
     if (/(включ|постав|запуст|продолж|играй|сыграй|вруби|открой|давай)/.test(t) || p && p.type === "musicSource") return [{ name: "music", args: { action: "play", source, make_default } }];
   }
   if (/камер/.test(t) && /(системн|анимац|выдвижн|настро)/.test(t)) return [{ name: "camera_setup", args: {} }];
+  if (/(смени|поменяй|измени|другой|следующий|переключи)[а-я]*\s+(вид|дизайн|оформлени|тем[уаы]|стиль|внешн)/.test(t) || /^(вид|дизайн)\s+(сфера|пульс|галактик|неон)/.test(t)) {
+    const nm = (t.match(/(сфер|пульс|галактик|неон)/) || [])[1];
+    return [{ name: "change_look", args: nm ? { name: { \u0441\u0444\u0435\u0440: "\u0421\u0444\u0435\u0440\u0430", \u043F\u0443\u043B\u044C\u0441: "\u041F\u0443\u043B\u044C\u0441", \u0433\u0430\u043B\u0430\u043A\u0442\u0438\u043A: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u043D\u0435\u043E\u043D: "\u041D\u0435\u043E\u043D" }[nm] } : {} }];
+  }
+  if (/голос/.test(t) && /(смени|поменяй|измени|другой|сделай|поставь|хочу|включи)/.test(t) && !/(сообщени|запис)/.test(t))
+    return [{ name: "change_voice", args: /женск/.test(t) ? { gender: "female" } : /мужск/.test(t) ? { gender: "male" } : {} }];
+  const om = t.match(/^(?:открой|открыть|запусти|запустить|зайди в|включи)\s+(.+)$/);
+  if (om && !/^настро[йе]к[иу]?$/.test(om[1]) && !/^камер/.test(om[1])) {
+    const app = APP && APP.apps ? findApp(om[1]) : null;
+    if (app) return [{ name: "open_app", args: { name: app.l } }];
+  }
   if (/^(посмотри|сфотографируй|сфоткай|камера|включи камеру)/.test(t)) return [{ name: "_say", args: { text: "\u0411\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u044F \u043D\u0435 \u043C\u043E\u0433\u0443 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u043D\u0430 \u0444\u043E\u0442\u043E." } }];
   let m;
   if (/(сохрани|добавь|создай|запиши|новый)\s.*(контакт|номер)/.test(t)) {
@@ -2500,6 +2902,10 @@ async function handleCalls(calls, text) {
     startMusic(r.music);
     return;
   }
+  if (r.openApp && !r.text) {
+    startApp(r.openApp);
+    return;
+  }
   await speakSeq([r.text || "\u0413\u043E\u0442\u043E\u0432\u043E."]);
   if (r.after && state === "idle") r.after();
   if (r.listen && state === "idle") setTimeout(() => seemsOffline() ? listenOffline() : startListening(), 250);
@@ -2608,6 +3014,24 @@ const TOOLS = [{ functionDeclarations: [
       source: { type: "string", enum: ["spotify", "player"], description: "spotify \u2014 \u0435\u0441\u043B\u0438 \u0441\u043A\u0430\u0437\u0430\u043B\u0438 \xAB\u0432 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u0439/\u0438\u0437 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u044F\xBB; player \u2014 \u0435\u0441\u043B\u0438 \xAB\u043E\u0431\u044B\u0447\u043D\u044B\u0439/\u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u043F\u043B\u0435\u0435\u0440\xBB, \xAB\u0432 \u043F\u043B\u0435\u0435\u0440\u0435\xBB, \xAB\u043F\u0440\u043E\u0441\u0442\u043E \u043C\u0443\u0437\u044B\u043A\u0443\xBB. \u0415\u0441\u043B\u0438 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u043D\u0435 \u043D\u0430\u0437\u0432\u0430\u043D \u2014 \u041D\u0415 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439" },
       make_default: { type: "boolean", description: "true \u2014 \u0435\u0441\u043B\u0438 \u043F\u0440\u043E\u0441\u044F\u0442 \u0432\u0441\u0435\u0433\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043E\u0442\u0441\u044E\u0434\u0430 (\xAB\u0432\u0441\u0435\u0433\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0439 \u0438\u0437 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u044F\xBB, \xAB\u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E \u043F\u043B\u0435\u0435\u0440\xBB)" }
     }, required: ["action"] }
+  },
+  {
+    name: "open_app",
+    description: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445: \xAB\u043E\u0442\u043A\u0440\u043E\u0439 YouTube\xBB, \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\xBB, \xAB\u0437\u0430\u043F\u0443\u0441\u0442\u0438 \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C\xBB, \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u0433\u0430\u043B\u0435\u0440\u0435\u044E\xBB. name \u2014 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u041F\u0420\u0418\u041B\u041E\u0416\u0415\u041D\u0418\u042F \u041D\u0410 \u0427\u0410\u0421\u0410\u0425 (\u043A\u0430\u043A \u0442\u0430\u043C \u043D\u0430\u043F\u0438\u0441\u0430\u043D\u043E). \u041D\u0435 \u0434\u043B\u044F \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A Gemini (open_settings), \u043D\u0435 \u0434\u043B\u044F \u043A\u0430\u043C\u0435\u0440\u044B \xAB\u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\xBB (look) \u0438 \u043D\u0435 \u0434\u043B\u044F \u043C\u0443\u0437\u044B\u043A\u0438 (music).",
+    parameters: { type: "object", properties: { name: { type: "string", description: "\u041D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, \u043B\u0443\u0447\u0448\u0435 \u0442\u043E\u0447\u043D\u043E \u043A\u0430\u043A \u0432 \u0441\u043F\u0438\u0441\u043A\u0435" } }, required: ["name"] }
+  },
+  {
+    name: "change_look",
+    description: "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u043D\u0435\u0448\u043D\u0438\u0439 \u0432\u0438\u0434 (\u0434\u0438\u0437\u0430\u0439\u043D) \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F: \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB, \xAB\u0432\u0438\u0434 \u043D\u0435\u043E\u043D\xBB.",
+    parameters: { type: "object", properties: { name: { type: "string", enum: ["\u0421\u0444\u0435\u0440\u0430", "\u041F\u0443\u043B\u044C\u0441", "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", "\u041D\u0435\u043E\u043D"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0432\u0438\u0434; \u0438\u043D\u0430\u0447\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439" } } }
+  },
+  {
+    name: "change_voice",
+    description: "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0433\u043E\u043B\u043E\u0441, \u043A\u043E\u0442\u043E\u0440\u044B\u043C \u0442\u044B \u0433\u043E\u0432\u043E\u0440\u0438\u0448\u044C: \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0441\u0434\u0435\u043B\u0430\u0439 \u043C\u0443\u0436\u0441\u043A\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0433\u043E\u043B\u043E\u0441 \u041F\u0430\u043A\xBB.",
+    parameters: { type: "object", properties: {
+      voice: { type: "string", enum: ["Kore", "Zephyr", "Aoede", "Leda", "Sulafat", "Despina", "Erinome", "Achernar", "Vindemiatrix", "Callirrhoe", "Autonoe", "Laomedeia", "Gacrux", "Pulcherrima", "Puck", "Charon", "Fenrir", "Orus", "Achird", "Iapetus", "Umbriel", "Algieba", "Enceladus", "Algenib", "Rasalgethi", "Alnilam", "Schedar", "Zubenelgenubi", "Sadachbia", "Sadaltager"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0433\u043E\u043B\u043E\u0441" },
+      gender: { type: "string", enum: ["female", "male"], description: "\u0415\u0441\u043B\u0438 \u043F\u043E\u043F\u0440\u043E\u0441\u0438\u043B\u0438 \u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0438\u043B\u0438 \u043C\u0443\u0436\u0441\u043A\u043E\u0439" }
+    } }
   },
   { name: "camera_setup", description: "\u041D\u0430\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u0432\u044B\u0434\u0432\u0438\u0436\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0438 \u0432\u044B\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0438 \u043D\u0435 \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u043B\u0430\u0441\u044C \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0430\u044F \u043A\u0430\u043C\u0435\u0440\u0430 \u0438 \u0435\u0451 \u0430\u043D\u0438\u043C\u0430\u0446\u0438\u044F, \u0430 \u0441\u0440\u0430\u0437\u0443 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u043B\u0441\u044F Gemini: \xAB\u0443\u0431\u0435\u0440\u0438 \u0430\u043D\u0438\u043C\u0430\u0446\u0438\u044E \u043A\u0430\u043C\u0435\u0440\u044B\xBB, \xAB\u0443\u0431\u0435\u0440\u0438 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443\xBB, \xAB\u043D\u0430\u0441\u0442\u0440\u043E\u0439 \u043A\u0430\u043C\u0435\u0440\u0443\xBB, \xAB\u0432\u0435\u0440\u043D\u0438/\u0432\u043A\u043B\u044E\u0447\u0438 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443\xBB." },
   {
@@ -2734,6 +3158,39 @@ async function runTools(calls, heardText) {
           continue;
         }
         res.music = { act, pkg: P[src], src };
+      } else if (c.name === "open_app") {
+        if (!APP || !APP.apps) {
+          out.push("\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u044F \u043C\u043E\u0433\u0443 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+          continue;
+        }
+        const app = findApp(a.name || "");
+        if (!app) {
+          out.push("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 " + (a.name || "") + " \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+          continue;
+        }
+        res.openApp = app;
+      } else if (c.name === "change_look") {
+        const i = a.name ? LOOKS.findIndex((l) => l.name.toLowerCase() === String(a.name).toLowerCase()) : -1;
+        setLook(i >= 0 ? i : lookIdx + 1);
+        out.push("\u0412\u0438\u0434 \xAB" + LOOKS[lookIdx].name + "\xBB.");
+      } else if (c.name === "change_voice") {
+        const vl = voiceList();
+        let pick = null;
+        if (a.voice) pick = vl.find((x) => x.v.toLowerCase() === String(a.voice).toLowerCase());
+        if (!pick) {
+          let pool = vl.filter((x) => x.v !== S.voice && (!a.gender || x.fem === (a.gender === "female")));
+          if (!pool.length) pool = vl.filter((x) => x.v !== S.voice);
+          const cur = vl.findIndex((x) => x.v === S.voice);
+          pick = pool.find((x) => vl.indexOf(x) > cur) || pool[0];
+        }
+        S.voice = pick.v;
+        saveSettings();
+        try {
+          $("sVoice").value = pick.v;
+        } catch (e) {
+        }
+        setTimeout(() => syncVoices(true), 15e3);
+        out.push("\u0422\u0435\u043F\u0435\u0440\u044C \u044F \u0433\u043E\u0432\u043E\u0440\u044E \u0442\u0430\u043A. \u042D\u0442\u043E \u0433\u043E\u043B\u043E\u0441 " + pick.v + ", " + (pick.fem ? "\u0436\u0435\u043D\u0441\u043A\u0438\u0439" : "\u043C\u0443\u0436\u0441\u043A\u043E\u0439") + (pick.desc ? ", " + pick.desc : "") + ". \u041D\u0440\u0430\u0432\u0438\u0442\u0441\u044F? \u0415\u0441\u043B\u0438 \u043D\u0435\u0442, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441.");
       } else if (c.name === "camera_setup") {
         if (!APP || !APP.cameraSetup) {
           out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
@@ -2805,7 +3262,7 @@ async function runTools(calls, heardText) {
       if (c.name === "get_weather") out.push("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0437\u043D\u0430\u0442\u044C \u043F\u043E\u0433\u043E\u0434\u0443, \u043D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438 \u0441 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u043C.");
     }
   }
-  return { text: out.join(" "), openSet, search, searchRejected, call: res.call, listen: res.listen, camera: res.camera, music: res.music, after: res.after };
+  return { text: out.join(" "), openSet, search, searchRejected, call: res.call, listen: res.listen, camera: res.camera, music: res.music, after: res.after, openApp: res.openApp };
 }
 const HOME = { name: "\u0421\u0435\u043C\u0435\u0439", lat: 50.4206, lon: 80.2503, in: "\u0432 \u0421\u0435\u043C\u0435\u0435" };
 const WMO = {
@@ -2927,9 +3384,12 @@ function systemPrompt() {
     "\u2014 \xAB\u0441\u043A\u0430\u0447\u0430\u0439 \u043E\u0444\u043B\u0430\u0439\u043D-\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435\xBB, \xAB\u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043B\u0438 \u0431\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430\xBB \u2192 offline_speech;",
     "\u2014 \xAB\u0441\u043E\u0445\u0440\u0430\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 save_contact; \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 <\u0438\u043C\u044F>\xBB \u2192 call_contact; \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 \u043D\u0430 \u043D\u043E\u043C\u0435\u0440 \u2026\xBB \u2192 call_number; \xAB\u0435\u0441\u0442\u044C \u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u2026\xBB \u2192 find_contact; \xAB\u0443\u0434\u0430\u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 delete_contact; \u0435\u0441\u043B\u0438 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0438\u043C\u044F \u043D\u0435 \u043D\u0430\u0437\u0432\u0430\u043D \u2014 \u0432\u0441\u0451 \u0440\u0430\u0432\u043D\u043E \u0441\u0440\u0430\u0437\u0443 \u0432\u044B\u0437\u043E\u0432\u0438 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u0441 \u043F\u0443\u0441\u0442\u044B\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435\u043C (\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0441\u0430\u043C\u043E \u043F\u0435\u0440\u0435\u0441\u043F\u0440\u043E\u0441\u0438\u0442);",
     "\u2014 \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438\xBB \u2192 open_settings; \xAB\u043D\u043E\u0432\u044B\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\xBB, \xAB\u0437\u0430\u0431\u0443\u0434\u044C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\xBB \u2192 new_dialog.",
+    "\u2014 \xAB\u043E\u0442\u043A\u0440\u043E\u0439 / \u0437\u0430\u043F\u0443\u0441\u0442\u0438 <\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435>\xBB (YouTube, \u0442\u0435\u043B\u0435\u0444\u043E\u043D, \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C, \u0433\u0430\u043B\u0435\u0440\u0435\u044F, \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0447\u0430\u0441\u043E\u0432\u2026) \u2192 open_app \u0441 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u041F\u0420\u0418\u041B\u041E\u0416\u0415\u041D\u0418\u042F \u041D\u0410 \u0427\u0410\u0421\u0410\u0425;",
+    "\u2014 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB \u2192 change_look; \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u043C\u0443\u0436\u0441\u043A\u043E\u0439/\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice.",
     "\u0415\u0441\u043B\u0438 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E\u0442 \u043F\u0440\u043E \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440\u044B \u0438\u043B\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u043D\u0438\u0436\u0435: \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438 \u0412\u0421\u0415 \u043F\u0443\u043D\u043A\u0442\u044B \u043F\u043E \u043D\u043E\u043C\u0435\u0440\u0430\u043C (\u0438 \u0442\u0430\u0439\u043C\u0435\u0440\u044B, \u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F).",
     memContext(),
-    contactsContext()
+    contactsContext(),
+    appsContext()
   ].join("\n");
 }
 function httpError(status, text) {
@@ -3649,6 +4109,13 @@ async function ask(wavBytes, mime, opts) {
         ac.abort();
         if (job === ac) job = null;
         startMusic(r.music);
+        return;
+      }
+      if (r.openApp && !r.text) {
+        speaker.end();
+        ac.abort();
+        if (job === ac) job = null;
+        startApp(r.openApp);
         return;
       }
       if (r.call) {
