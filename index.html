@@ -227,7 +227,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v36</span></h2>
+    <h2>Настройки <span class="ver">v38</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -423,7 +423,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "36";
+const APP_VERSION = "38";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -1387,11 +1387,10 @@ const vKey = (t) => S.voice + "|" + t;
 const vGet = (t) => idbReq("readonly", (s) => s.get(vKey(t)));
 const vPut = (t, b) => idbReq("readwrite", (s) => s.put(b, vKey(t)));
 const OFFLINE_PH = [
-  "\u0412\u043A\u043B\u044E\u0447\u0430\u044E \u043C\u0443\u0437\u044B\u043A\u0443.",
-  "\u041C\u0443\u0437\u044B\u043A\u0430 \u043D\u0430 \u043F\u0430\u0443\u0437\u0435.",
-  "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F.",
-  "\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F.",
+  "\u041E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443: \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430?",
+  "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: Spotify \u0438\u043B\u0438 \u043F\u043B\u0435\u0435\u0440.",
   "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B Spotify \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.",
+  "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u043F\u043B\u0435\u0435\u0440 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.",
   "\u041D\u0435\u0442 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430.",
   "\u0412\u0430\u0448\u0438 \u0437\u0430\u043C\u0435\u0442\u043A\u0438.",
   "\u0417\u0430\u043C\u0435\u0442\u043E\u043A \u043D\u0435\u0442.",
@@ -1650,16 +1649,18 @@ function matchContacts(q) {
     return { c, s: s / qw.length };
   }).filter((x) => x && x.s <= 3).sort((x, y) => x.s - y.s);
 }
-function startMusic() {
-  vibrate(60);
-  setState("idle", "\u{1F3B5} Spotify");
+let lastMusicPkg = "";
+function startMusic(m) {
+  vibrate(m.act === "play" ? 60 : 30);
+  if (m.act === "play") lastMusicPkg = m.pkg;
+  setState("idle", m.act === "play" ? m.src === "spotify" ? "\u{1F3B5} Spotify" : "\u{1F3B5} \u041F\u043B\u0435\u0435\u0440" : { pause: "\u23F8 \u041F\u0430\u0443\u0437\u0430", next: "\u23ED \u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F", previous: "\u23EE \u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0430\u044F" }[m.act]);
   try {
-    APP.music("play");
+    APP.music(m.act, m.pkg || "");
   } catch (e) {
   }
   setTimeout(() => {
     if (state === "idle") setState("idle", IDLE_TEXT());
-  }, 4e3);
+  }, 3e3);
 }
 function startCall(number) {
   vibrate(80);
@@ -1690,6 +1691,8 @@ function contactsContext() {
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u043E\u043C\u0443 \u0438\u0437 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u044B\u0445 \u0437\u0432\u043E\u043D\u0438\u0442\u044C (${p.options.map((o, i) => i + 1 + " \u2014 " + o.name + " " + o.number).join("; ")}). \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 call_number \u0441 \u043D\u043E\u043C\u0435\u0440\u043E\u043C \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E.`;
   if (p && p.type === "confirmCall") hint = `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C \u043B\u0438 ${p.name ? "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0443 \xAB" + p.name + "\xBB" : "\u043D\u0430 \u043D\u043E\u043C\u0435\u0440"} (${p.number}). \u0415\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D (\xAB\u0434\u0430\xBB, \xAB\u0437\u0432\u043E\u043D\u0438\xBB) \u2014 \u0432\u044B\u0437\u043E\u0432\u0438 call_number \u0441 \u043D\u043E\u043C\u0435\u0440\u043E\u043C ${p.number}. \u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \xAB\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0435 \u0437\u0432\u043E\u043D\u044E\xBB. \u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B \u0434\u0440\u0443\u0433\u043E\u0435 \u0438\u043C\u044F \u2014 call_contact.`;
+  if (p && p.type === "musicSource") hint = `
+\u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443 \u2014 \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 music(action: "play", source: "spotify" \u0438\u043B\u0438 "player").`;
   return "\u041A\u041E\u041D\u0422\u0410\u041A\u0422\u042B:\n" + list + hint;
 }
 function contactTools(c, a, out, res) {
@@ -2021,6 +2024,11 @@ function localCalls(text) {
     setPending(null);
     p = null;
   }
+  if (p && p.type === "musicSource") {
+    if (/(спотиф|спотик|спотеф|споти|spotify|первы)/.test(t)) return [{ name: "music", args: { action: "play", source: "spotify" } }];
+    if (/(обычн|стандартн|плеер|простой|системн|встроенн|втор)/.test(t)) return [{ name: "music", args: { action: "play", source: "player" } }];
+    if (!CMD.test(t)) return [{ name: "_say", args: { text: "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: Spotify \u0438\u043B\u0438 \u043F\u043B\u0435\u0435\u0440.", listen: true } }];
+  }
   if (p && p.type === "dial") return [{ name: "call_number", args: { number: raw } }];
   if (p && p.type === "choose") return [{ name: "_choose", args: { text: raw } }];
   if (p && p.type === "who") return [{ name: p.tool, args: { name: raw } }];
@@ -2035,12 +2043,15 @@ function localCalls(text) {
     p = null;
   }
   if (/настро[йе]к/.test(t) && /(откр|покаж|зайд)/.test(t)) return [{ name: "open_settings", args: {} }];
-  if (/(музык|песн|трек|спотифа|spotify|плеер|плейлист)/.test(t) || /^пауза/.test(t)) {
-    if (/(следующ|дальше|переключи|друг[уо]|вперёд|вперед|пропусти)/.test(t)) return [{ name: "music", args: { action: "next" } }];
-    if (/(предыдущ|прошл|назад|верни)/.test(t)) return [{ name: "music", args: { action: "previous" } }];
-    if (/^пауза/.test(t) || /(выключ|останов|стоп|паузу|приостанов|заглуш|хватит|убери)/.test(t)) return [{ name: "music", args: { action: "pause" } }];
-    if (/(включ|постав|запуст|продолж|играй|сыграй|вруби|открой|давай)/.test(t)) return [{ name: "music", args: { action: "play" } }];
+  const SPOT = /(спотиф|спотик|спотеф|споти ф|spotify|spoti)/, STOCKP = /(обычн|стандартн|плеер|простой|просто музык|системн|встроенн)/;
+  if (/(музык|песн|трек|плейлист)/.test(t) || SPOT.test(t) || /^пауза/.test(t) || /(плеер)/.test(t)) {
+    const source = SPOT.test(t) ? "spotify" : STOCKP.test(t) ? "player" : "", make_default = /(всегда|по умолчанию)/.test(t);
+    if (/(следующ|дальше|переключи|друг[уо]|вперёд|вперед|пропусти)/.test(t)) return [{ name: "music", args: { action: "next", source } }];
+    if (/(предыдущ|прошл|назад|верни)/.test(t)) return [{ name: "music", args: { action: "previous", source } }];
+    if (/^пауза/.test(t) || /(выключ|останов|стоп|паузу|приостанов|заглуш|хватит|убери)/.test(t)) return [{ name: "music", args: { action: "pause", source } }];
+    if (/(включ|постав|запуст|продолж|играй|сыграй|вруби|открой|давай)/.test(t) || p && p.type === "musicSource") return [{ name: "music", args: { action: "play", source, make_default } }];
   }
+  if (/камер/.test(t) && /(системн|анимац|выдвижн|настро)/.test(t)) return [{ name: "camera_setup", args: {} }];
   if (/^(посмотри|сфотографируй|сфоткай|камера|включи камеру)/.test(t)) return [{ name: "_say", args: { text: "\u0411\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u044F \u043D\u0435 \u043C\u043E\u0433\u0443 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0435\u0442\u044C \u043D\u0430 \u0444\u043E\u0442\u043E." } }];
   let m;
   if (/(сохрани|добавь|создай|запиши|новый)\s.*(контакт|номер)/.test(t)) {
@@ -2325,7 +2336,11 @@ function listenOffline() {
 async function runLocal(text) {
   const calls = localCalls(text);
   if (!calls.length) return speakSeq(["\u0411\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u044F \u043F\u043E\u043D\u0438\u043C\u0430\u044E \u043A\u043E\u043C\u0430\u043D\u0434\u044B: \u043F\u043E\u0437\u0432\u043E\u043D\u0438, \u0441\u043E\u0445\u0440\u0430\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442, \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A, \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0438 \u0432\u043A\u043B\u044E\u0447\u0438 \u043C\u0443\u0437\u044B\u043A\u0443."]);
-  if (calls[0].name === "_say") return speakSeq([calls[0].args.text]);
+  if (calls[0].name === "_say") {
+    await speakSeq([calls[0].args.text]);
+    if (calls[0].args.listen && state === "idle") setTimeout(() => seemsOffline() ? listenOffline() : startListening(), 250);
+    return;
+  }
   if (calls[0].name === "_notes") return speakSeq(MEM.notes.length ? ["\u0412\u0430\u0448\u0438 \u0437\u0430\u043C\u0435\u0442\u043A\u0438.", ...MEM.notes.map(noteSpeech)] : ["\u0417\u0430\u043C\u0435\u0442\u043E\u043A \u043D\u0435\u0442."]);
   return handleCalls(calls, text);
 }
@@ -2340,12 +2355,12 @@ async function handleCalls(calls, text) {
     if (state === "idle") startCall(r.call);
     return;
   }
-  if (r.music) {
-    await speakSeq([r.text || "\u0412\u043A\u043B\u044E\u0447\u0430\u044E \u043C\u0443\u0437\u044B\u043A\u0443."]);
-    if (state === "idle") startMusic();
+  if (r.music && !r.text) {
+    startMusic(r.music);
     return;
   }
   await speakSeq([r.text || "\u0413\u043E\u0442\u043E\u0432\u043E."]);
+  if (r.after && state === "idle") r.after();
   if (r.listen && state === "idle") setTimeout(() => seemsOffline() ? listenOffline() : startListening(), 250);
 }
 const TOOLS = [{ functionDeclarations: [
@@ -2446,9 +2461,14 @@ const TOOLS = [{ functionDeclarations: [
   },
   {
     name: "music",
-    description: "\u041C\u0443\u0437\u044B\u043A\u0430 \u0432 Spotify \u043D\u0430 \u0447\u0430\u0441\u0430\u0445. play \u2014 \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u043F\u043E\u0441\u0442\u0430\u0432\u044C \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438 \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u0439\xBB (\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442 \u0442\u043E, \u0447\u0442\u043E \u0438\u0433\u0440\u0430\u043B\u043E \u0440\u0430\u043D\u044C\u0448\u0435); pause \u2014 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438/\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438 \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u043F\u0430\u0443\u0437\u0430\xBB; next \u2014 \xAB\u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F\xBB, \xAB\u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0438 \u0442\u0440\u0435\u043A\xBB; previous \u2014 \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F\xBB, \xAB\u0432\u0435\u0440\u043D\u0438 \u043F\u0440\u043E\u0448\u043B\u044B\u0439 \u0442\u0440\u0435\u043A\xBB.",
-    parameters: { type: "object", properties: { action: { type: "string", enum: ["play", "pause", "next", "previous"] } }, required: ["action"] }
+    description: "\u041C\u0443\u0437\u044B\u043A\u0430 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445. play \u2014 \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u043F\u043E\u0441\u0442\u0430\u0432\u044C \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438 \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u0439\xBB (\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442 \u0442\u043E, \u0447\u0442\u043E \u0438\u0433\u0440\u0430\u043B\u043E \u0440\u0430\u043D\u044C\u0448\u0435); pause \u2014 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438/\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438 \u043C\u0443\u0437\u044B\u043A\u0443\xBB, \xAB\u043F\u0430\u0443\u0437\u0430\xBB; next \u2014 \xAB\u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F\xBB; previous \u2014 \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F\xBB.",
+    parameters: { type: "object", properties: {
+      action: { type: "string", enum: ["play", "pause", "next", "previous"] },
+      source: { type: "string", enum: ["spotify", "player"], description: "spotify \u2014 \u0435\u0441\u043B\u0438 \u0441\u043A\u0430\u0437\u0430\u043B\u0438 \xAB\u0432 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u0439/\u0438\u0437 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u044F\xBB; player \u2014 \u0435\u0441\u043B\u0438 \xAB\u043E\u0431\u044B\u0447\u043D\u044B\u0439/\u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u043F\u043B\u0435\u0435\u0440\xBB, \xAB\u0432 \u043F\u043B\u0435\u0435\u0440\u0435\xBB, \xAB\u043F\u0440\u043E\u0441\u0442\u043E \u043C\u0443\u0437\u044B\u043A\u0443\xBB. \u0415\u0441\u043B\u0438 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u043D\u0435 \u043D\u0430\u0437\u0432\u0430\u043D \u2014 \u041D\u0415 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439" },
+      make_default: { type: "boolean", description: "true \u2014 \u0435\u0441\u043B\u0438 \u043F\u0440\u043E\u0441\u044F\u0442 \u0432\u0441\u0435\u0433\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043E\u0442\u0441\u044E\u0434\u0430 (\xAB\u0432\u0441\u0435\u0433\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0439 \u0438\u0437 \u0441\u043F\u043E\u0442\u0438\u0444\u0430\u044F\xBB, \xAB\u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E \u043F\u043B\u0435\u0435\u0440\xBB)" }
+    }, required: ["action"] }
   },
+  { name: "camera_setup", description: "\u041D\u0430\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u0432\u044B\u0434\u0432\u0438\u0436\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0438 \u0432\u044B\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u0438 \u043D\u0435 \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u043B\u0430\u0441\u044C \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0430\u044F \u043A\u0430\u043C\u0435\u0440\u0430 \u0438 \u0435\u0451 \u0430\u043D\u0438\u043C\u0430\u0446\u0438\u044F, \u0430 \u0441\u0440\u0430\u0437\u0443 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u043B\u0441\u044F Gemini: \xAB\u0443\u0431\u0435\u0440\u0438 \u0430\u043D\u0438\u043C\u0430\u0446\u0438\u044E \u043A\u0430\u043C\u0435\u0440\u044B\xBB, \xAB\u0443\u0431\u0435\u0440\u0438 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443\xBB, \xAB\u043D\u0430\u0441\u0442\u0440\u043E\u0439 \u043A\u0430\u043C\u0435\u0440\u0443\xBB, \xAB\u0432\u0435\u0440\u043D\u0438/\u0432\u043A\u043B\u044E\u0447\u0438 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443\xBB." },
   {
     name: "offline_speech",
     description: "\u041E\u0444\u043B\u0430\u0439\u043D-\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u0440\u0435\u0447\u0438 (\u0447\u0442\u043E\u0431\u044B \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0440\u0430\u0431\u043E\u0442\u0430\u043B\u0438 \u0431\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430): \u0443\u0437\u043D\u0430\u0442\u044C, \u0433\u043E\u0442\u043E\u0432\u043E \u043B\u0438, \u0438\u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u0442\u044C. \xAB\u0441\u043A\u0430\u0447\u0430\u0439 \u043E\u0444\u043B\u0430\u0439\u043D \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435\xBB, \xAB\u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043B\u0438 \u0431\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430\xBB.",
@@ -2539,24 +2559,63 @@ async function runTools(calls, heardText) {
         res.camera = { question: String(a.question || "").trim() };
       } else if (c.name === "music") {
         const act = ["play", "pause", "next", "previous"].indexOf(a.action) >= 0 ? a.action : "play";
-        if (!APP || !APP.music) {
+        if (!APP || !APP.musicPlayers) {
           out.push("\u041C\u0443\u0437\u044B\u043A\u0443 \u044F \u0432\u043A\u043B\u044E\u0447\u0430\u044E \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
           continue;
         }
-        if (!APP.musicApp()) {
-          out.push("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B Spotify \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
-          continue;
-        }
-        if (act === "play") {
-          res.music = "play";
-          out.push("\u0412\u043A\u043B\u044E\u0447\u0430\u044E \u043C\u0443\u0437\u044B\u043A\u0443.");
-          continue;
-        }
+        let P = {};
         try {
-          APP.music(act);
+          P = JSON.parse(APP.musicPlayers());
         } catch (e) {
         }
-        out.push({ pause: "\u041C\u0443\u0437\u044B\u043A\u0430 \u043D\u0430 \u043F\u0430\u0443\u0437\u0435.", next: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F.", previous: "\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0430\u044F \u043F\u0435\u0441\u043D\u044F." }[act]);
+        let src = a.source === "spotify" || a.source === "player" ? a.source : "";
+        const asked = pendingNow() && pending.type === "musicSource";
+        if (act !== "play") {
+          const pkg = lastMusicPkg || P[src] || P[localStorage.getItem("gw_music_src") || ""] || "";
+          res.music = { act, pkg };
+          continue;
+        }
+        if (asked) setPending(null);
+        if (src && (asked || a.make_default || !localStorage.getItem("gw_music_src"))) localStorage.setItem("gw_music_src", src);
+        if (!src) src = localStorage.getItem("gw_music_src") || "";
+        if (!src) {
+          if (P.spotify && P.player) {
+            setPending({ type: "musicSource" });
+            res.listen = true;
+            out.push("\u041E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443: \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430?");
+            continue;
+          }
+          src = P.spotify ? "spotify" : "player";
+          localStorage.setItem("gw_music_src", src);
+        }
+        if (!P[src]) {
+          out.push(src === "spotify" ? "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B Spotify \u043D\u0430 \u0447\u0430\u0441\u0430\u0445." : "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u043F\u043B\u0435\u0435\u0440 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+          continue;
+        }
+        res.music = { act, pkg: P[src], src };
+      } else if (c.name === "camera_setup") {
+        if (!APP || !APP.cameraSetup) {
+          out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+          continue;
+        }
+        let ci = {};
+        try {
+          ci = JSON.parse(APP.cameraSetup());
+        } catch (e) {
+        }
+        if (!ci.pkg) {
+          out.push("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+          continue;
+        }
+        res.after = () => {
+          try {
+            APP.openSysCameraSettings();
+          } catch (e) {
+          }
+        };
+        if (!ci.enabled) out.push("\u0421\u0438\u0441\u0442\u0435\u043C\u043D\u0430\u044F \u043A\u0430\u043C\u0435\u0440\u0430 \u0441\u0435\u0439\u0447\u0430\u0441 \u043E\u0442\u043A\u043B\u044E\u0447\u0435\u043D\u0430. \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u0435\u0451 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438. \u0427\u0442\u043E\u0431\u044B \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0435\u0451, \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C.");
+        else if (ci.defaultIsSys) out.push("\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u043E\u0439 \u043A\u0430\u043C\u0435\u0440\u044B. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E, \u0437\u0430\u0442\u0435\u043C \u0423\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E. \u041F\u043E\u0442\u043E\u043C \u0432\u044B\u0434\u0432\u0438\u043D\u044C\u0442\u0435 \u043A\u0430\u043C\u0435\u0440\u0443 \u0438 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 Gemini \u0438 \u0412\u0441\u0435\u0433\u0434\u0430.");
+        else out.push("\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u043E\u0439 \u043A\u0430\u043C\u0435\u0440\u044B. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u041E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0438 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0435. \u041F\u043E\u0442\u043E\u043C \u0432\u044B\u0434\u0432\u0438\u043D\u044C\u0442\u0435 \u043A\u0430\u043C\u0435\u0440\u0443: \u0441\u0440\u0430\u0437\u0443 \u043E\u0442\u043A\u0440\u043E\u0435\u0442\u0441\u044F Gemini, \u0431\u0435\u0437 \u0430\u043D\u0438\u043C\u0430\u0446\u0438\u0438. \u0415\u0441\u043B\u0438 Gemini \u043D\u0435 \u043E\u0442\u043A\u0440\u043E\u0435\u0442\u0441\u044F, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u0432\u0435\u0440\u043D\u0438 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u0443\u044E \u043A\u0430\u043C\u0435\u0440\u0443.");
       } else if (c.name === "offline_speech") {
         if (!APP || !APP.voskState) {
           out.push("\u041E\u0444\u043B\u0430\u0439\u043D-\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043D\u043E\u043C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438.");
@@ -2605,7 +2664,7 @@ async function runTools(calls, heardText) {
       if (c.name === "get_weather") out.push("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0437\u043D\u0430\u0442\u044C \u043F\u043E\u0433\u043E\u0434\u0443, \u043D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438 \u0441 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u043C.");
     }
   }
-  return { text: out.join(" "), openSet, search, searchRejected, call: res.call, listen: res.listen, camera: res.camera, music: res.music };
+  return { text: out.join(" "), openSet, search, searchRejected, call: res.call, listen: res.listen, camera: res.camera, music: res.music, after: res.after };
 }
 const HOME = { name: "\u0421\u0435\u043C\u0435\u0439", lat: 50.4206, lon: 80.2503, in: "\u0432 \u0421\u0435\u043C\u0435\u0435" };
 const WMO = {
@@ -3444,11 +3503,11 @@ async function ask(wavBytes, mime, opts) {
         openCamera(r.camera.question);
         return;
       }
-      if (r.music) {
-        speaker.push(r.text || "\u0412\u043A\u043B\u044E\u0447\u0430\u044E \u043C\u0443\u0437\u044B\u043A\u0443.");
+      if (r.music && !r.text) {
         speaker.end();
-        await speaker.done;
-        if (!ac.signal.aborted) startMusic();
+        ac.abort();
+        if (job === ac) job = null;
+        startMusic(r.music);
         return;
       }
       if (r.call) {
@@ -3463,6 +3522,7 @@ async function ask(wavBytes, mime, opts) {
       await speaker.done;
       if (!ac.signal.aborted) {
         setState("idle", IDLE_TEXT());
+        if (r.after) r.after();
         if (r.listen) setTimeout(() => {
           if (state === "idle" && !job) startListening();
         }, 300);
