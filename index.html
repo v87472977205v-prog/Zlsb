@@ -226,7 +226,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v32</span></h2>
+    <h2>Настройки <span class="ver">v33</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -422,7 +422,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "32";
+const APP_VERSION = "33";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -518,7 +518,14 @@ function vibrate(ms) {
 const IDLE_TEXT = () => S.apiKey ? "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u0438 \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u0435" : "\u0423\u043A\u0430\u0436\u0438\u0442\u0435 API-\u043A\u043B\u044E\u0447 \u2699";
 let ctx = null;
 function getCtx() {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try {
+      ctx = new AC({ latencyHint: "playback" });
+    } catch (e) {
+      ctx = new AC();
+    }
+  }
   if (ctx.state === "suspended") ctx.resume();
   return ctx;
 }
@@ -2886,54 +2893,96 @@ async function waitLive(hd) {
     hd.wake = r;
   });
 }
-async function playLive(hd, signal, caption) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let netBad = +(localStorage.getItem("gw_netbad") || 0);
+function waitLiveT(hd, ms) {
+  if (hd.chunks.length || hd.done) return Promise.resolve();
+  return new Promise((r) => {
+    const t = setTimeout(() => {
+      if (hd.wake === w) hd.wake = null;
+      r();
+    }, ms);
+    const w = () => {
+      clearTimeout(t);
+      r();
+    };
+    hd.wake = w;
+  });
+}
+async function playLive(hd, signal, caption, clock, hasMore) {
+  clock = clock || { next: 0 };
+  hasMore = hasMore || (() => false);
   await waitLive(hd);
   if (!hd.got) throw hd.err || new Error("live: \u043D\u0435\u0442 \u0437\u0432\u0443\u043A\u0430");
-  const c = getCtx();
-  let next = 0, last = null, first = true;
-  const stopAll = [];
-  signal.addEventListener("abort", () => stopAll.forEach((s) => {
+  const c = getCtx(), srcs = [];
+  signal.addEventListener("abort", () => srcs.forEach((s) => {
     try {
       s.stop();
     } catch (e) {
     }
   }));
-  for (; ; ) {
-    while (hd.chunks.length && !signal.aborted) {
-      const b = hd.chunks.shift(), n = b.length >> 1, dv = new DataView(b.buffer, b.byteOffset, n * 2);
-      const buf = c.createBuffer(1, n, 24e3), ch = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
-      const src = c.createBufferSource();
-      src.buffer = buf;
-      src.connect(c.destination);
-      if (first) {
-        first = false;
-        setState("speaking", caption);
-        setLevel(0.25);
-        next = c.currentTime + 0.08;
-      }
-      next = Math.max(next, c.currentTime + 0.02);
-      src.start(next);
-      next += buf.duration;
-      last = src;
-      stopAll.push(src);
+  let pend = [], pendDur = 0, started = clock.next > c.currentTime, dryAt = 0, pauses = 0;
+  const t0 = performance.now();
+  const flush = () => {
+    if (!pend.length) return;
+    let n = 0;
+    pend.forEach((b) => n += b.length >> 1);
+    const buf = c.createBuffer(1, n, 24e3), ch = buf.getChannelData(0);
+    let o = 0;
+    for (const b of pend) {
+      const dv = new DataView(b.buffer, b.byteOffset, b.length & ~1);
+      for (let i = 0; i < dv.byteLength; i += 2) ch[o++] = dv.getInt16(i, true) / 32768;
     }
-    if (signal.aborted || hd.done) break;
-    await waitLive(hd);
+    pend = [];
+    pendDur = 0;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(c.destination);
+    const at = Math.max(clock.next, c.currentTime + 0.04);
+    src.start(at);
+    clock.next = at + buf.duration;
+    srcs.push(src);
+    if (!started) {
+      started = true;
+      setState("speaking", caption);
+      setLevel(0.25);
+    }
+    dryAt = 0;
+  };
+  for (; ; ) {
+    while (hd.chunks.length) {
+      const b = hd.chunks.shift();
+      pend.push(b);
+      pendDur += (b.length >> 1) / 24e3;
+    }
+    const ahead = clock.next - c.currentTime, now = performance.now();
+    if (pend.length) {
+      if (!started) {
+        if (pendDur >= 1 + 0.5 * Math.min(2, netBad) || hd.done || now - t0 > 900 + 600 * Math.min(2, netBad)) flush();
+      } else if (ahead > 0.05) {
+        if (pendDur >= 0.3 || ahead < 0.6 || hd.done) flush();
+      } else {
+        if (!dryAt) {
+          dryAt = now;
+          pauses++;
+        }
+        if (pendDur >= 1.5 + 0.5 * Math.min(2, netBad) || hd.done || now - dryAt > 3e3) flush();
+      }
+    }
+    if (signal.aborted || hd.done && !hd.chunks.length && !pend.length) break;
+    await waitLiveT(hd, 60);
   }
-  if (!signal.aborted && last) await new Promise((r) => {
-    const t = setTimeout(r, Math.max(0, (next - c.currentTime) * 1e3) + 300);
-    last.onended = () => {
-      clearTimeout(t);
-      r();
-    };
-    signal.addEventListener("abort", () => {
-      clearTimeout(t);
-      r();
-    });
-  });
+  lastTtsInfo = "Gemini Live (" + S.voice + ")" + (pauses ? ", \u043F\u0430\u0443\u0437 \u0438\u0437-\u0437\u0430 \u0441\u0435\u0442\u0438: " + pauses : "") + ", \u0437\u0430\u043F\u0430\u0441 " + (1 + 0.5 * Math.min(2, netBad)).toFixed(1) + " \u0441";
+  netBad = pauses ? Math.min(3, netBad + pauses) : netBad * 0.7;
+  try {
+    localStorage.setItem("gw_netbad", netBad.toFixed(2));
+  } catch (e) {
+  }
+  while (!signal.aborted && c.currentTime < clock.next - 0.03) {
+    if (hasMore()) return;
+    await sleep(40);
+  }
   setLevel(0);
-  lastTtsInfo = "Gemini Live (" + S.voice + ")";
 }
 async function liveBytes(text) {
   const hd = startLive(text, new AbortController().signal);
@@ -3132,8 +3181,12 @@ function browserSpeak(text, signal, caption) {
   });
 }
 function createSpeaker(signal, getCaption, onFirstSound) {
-  const queue = [];
+  const queue = [], clock = { next: 0 };
   let playing = false, ended = false, useBrowser = !!S.browserTts, first = true, resolveDone, fellBack = null;
+  const tail = async () => {
+    const c = getCtx();
+    while (!signal.aborted && c.currentTime < clock.next - 0.03) await sleep(40);
+  };
   const done = new Promise((r) => resolveDone = r);
   signal.addEventListener("abort", () => resolveDone());
   function push(text) {
@@ -3166,10 +3219,11 @@ function createSpeaker(signal, getCaption, onFirstSound) {
       }
       if (item.live) {
         try {
-          await playLive(item.live, signal, getCaption());
+          await playLive(item.live, signal, getCaption(), clock, () => queue.length > 0);
           continue;
         } catch (e) {
           if (signal.aborted) break;
+          await tail();
           console.warn("Live \u043D\u0435 \u0441\u0440\u0430\u0431\u043E\u0442\u0430\u043B \u2192 \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u0433\u043E\u043B\u043E\u0441 Gemini:", e);
           liveBroken = Date.now() + 12e4;
           try {
@@ -3187,12 +3241,15 @@ function createSpeaker(signal, getCaption, onFirstSound) {
           continue;
         }
       }
+      await tail();
       if (item.buf) await playBuffer(item.buf, signal, getCaption());
       else if (item.wav) await playWav(item.wav, signal, getCaption());
       else await browserSpeak(item.text, signal, getCaption());
     }
+    await tail();
     playing = false;
     if (ended && !queue.length) resolveDone();
+    else if (queue.length && !signal.aborted) pump();
   }
   function end() {
     ended = true;
