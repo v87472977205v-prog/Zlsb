@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v57</span></h2>
+    <h2>Настройки <span class="ver">v59</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "57";
+const APP_VERSION = "59";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -1973,7 +1973,9 @@ function idbReq(mode, fn) {
 const vKey = (t) => S.voice + "|" + t;
 const vGet = (t) => idbReq("readonly", (s) => s.get(vKey(t)));
 const vPut = (t, b) => idbReq("readwrite", (s) => s.put(b, vKey(t)));
+const MSG_PH = ["\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.", "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435.", "\u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?", "\u0427\u0435\u0440\u0435\u0437 WhatsApp \u0438\u043B\u0438 Telegram?", "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u043E\u0442\u0432\u0435\u0442.", "\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E.", "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C. \u041D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E."];
 const OFFLINE_PH = [
+  ...MSG_PH,
   "\u041E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443: \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430?",
   "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: Spotify \u0438\u043B\u0438 \u043F\u043B\u0435\u0435\u0440.",
   "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B Spotify \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.",
@@ -2778,6 +2780,13 @@ function tgResolve(p) {
   if (near.length > 1) return { choices: near.slice(0, 5).map((x) => x.t) };
   return {};
 }
+function tgWarm(p) {
+  if (p.app !== "telegram" || !APP || !APP.tgWarm) return;
+  try {
+    if (APP.msgReady()) APP.tgWarm(msgApps().telegram);
+  } catch (e) {
+  }
+}
 function msgNext(p, out, res) {
   if (!p.app) {
     setPending(Object.assign(p, { step: "app" }));
@@ -2787,6 +2796,7 @@ function msgNext(p, out, res) {
   }
   if (!p.to) {
     setPending(Object.assign(p, { step: "to" }));
+    tgWarm(p);
     out.push("\u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?");
     res.listen = true;
     return;
@@ -2804,6 +2814,7 @@ function msgNext(p, out, res) {
   }
   if (!p.text) {
     setPending(Object.assign(p, { step: "text" }));
+    tgWarm(p);
     out.push(p.reply ? "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u043E\u0442\u0432\u0435\u0442." : "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435.");
     res.listen = true;
     return;
@@ -2873,8 +2884,15 @@ window.onMsgSent = async (ok, why, list, all) => {
   vibrate(ok ? [40, 40, 40] : [120]);
   if (ok) {
     if (msgLastP && msgLastP.chosen) chatRemember(msgLastP, msgLastP.chosen);
+    if (msgLastP && msgLastP.readChat) {
+      try {
+        APP.inboxRead(msgLastP.app, msgLastP.readChat);
+      } catch (e) {
+      }
+    }
     return speakSeq(["\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E."]);
   }
+  if (why === "unsure") return speakSeq(["\u041D\u0435 \u0443\u0432\u0435\u0440\u0435\u043D, \u0447\u0442\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0443\u0448\u043B\u043E: \u0432 \u0447\u0430\u0442\u0435 " + MSG_APP[(msgLastP || {}).app || "telegram"] + " \u044F \u0435\u0433\u043E \u043D\u0435 \u0443\u0432\u0438\u0434\u0435\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u043F\u043E\u0436\u0430\u043B\u0443\u0439\u0441\u0442\u0430."]);
   if (msgLastP && msgLastP.tries < 3) {
     if (msgLastP.app === "telegram" && (why === "nochat" || why === "choose")) {
       const p = Object.assign({}, msgLastP, { chosen: "", tgDone: false });
@@ -2944,9 +2962,11 @@ function msgTargets(p) {
 function msgSend(p, out, res) {
   if (p.reply) {
     let ok = false;
-    try {
-      ok = APP.inboxReply(p.reply.app, p.reply.chat, p.text);
-    } catch (e) {
+    if (p.app !== "telegram") {
+      try {
+        ok = APP.inboxReply(p.reply.app, p.reply.chat, p.text);
+      } catch (e) {
+      }
     }
     if (ok) {
       vibrate([40, 40, 40]);
@@ -2955,6 +2975,7 @@ function msgSend(p, out, res) {
     const r2 = msgResolve(p.reply.chat);
     if (p.app === "telegram") {
       p.chosen = p.reply.chat;
+      p.readChat = p.reply.chat;
       p.to = { name: p.reply.chat, number: r2.c ? r2.c.number : "" };
       p.reply = null;
     } else if (r2.c && r2.c.number && digitsOf(r2.c.number).length >= 7) {
@@ -2998,7 +3019,7 @@ function msgSend(p, out, res) {
     return;
   }
   setPending(null);
-  const fastName = p.app === "telegram" ? p.chosen : p.to.name;
+  const fastName = p.app === "whatsapp" ? p.to.name : "";
   if (fastName && fastChats(p.app).has(fastName)) {
     let ok = false;
     try {
@@ -3013,7 +3034,7 @@ function msgSend(p, out, res) {
     }
   }
   const cn = p.chosen || chatNameFor(p), tg = msgTargets(p);
-  msgLastP = { type: "msg", app: p.app, to: p.to, text: p.text, asked: 1, tries: (p.tries || 0) + 1, chosen: p.chosen || "", cold: !!p.cold };
+  msgLastP = { type: "msg", app: p.app, to: p.to, text: p.text, asked: 1, tries: (p.tries || 0) + 1, chosen: p.chosen || "", cold: !!p.cold, readChat: p.readChat || "" };
   let r = "fail";
   try {
     r = APP.sendMsg4 ? APP.sendMsg4(pkg, intlNumber(p.to.number || ""), tg.names, tg.queries, p.text, ready, !!p.chosen) : APP.sendMsg3 ? APP.sendMsg3(pkg, intlNumber(p.to.number || ""), tg.names, tg.queries, p.text, ready) : APP.sendMsg2 ? APP.sendMsg2(pkg, intlNumber(p.to.number || ""), cn, p.text, ready) : APP.sendMsg(pkg, intlNumber(p.to.number), p.text, ready);
@@ -4046,7 +4067,7 @@ function localCalls(text) {
       let rest = raw.replace(/^\s*\S+\s*/, "").replace(/^(?:мне\s+)?(?:сообщени[а-яё]*|смс|sms|эсэмэс)\s*/i, "").replace(/^(?:в|во|через|по)\s+\S+\s*/i, (m0) => MSG_WA.test(normName(m0)) || MSG_TG.test(normName(m0)) ? "" : m0).trim();
       rest = rest.replace(new RegExp("(?:^|\\s)(?:\u0432|\u0432\u043E|\u0447\u0435\u0440\u0435\u0437|\u043F\u043E)\\s+(?:" + MSG_WA.source + "|" + MSG_TG.source + ")[\u0430-\u044F\u0451a-z]*", "i"), " ").replace(/\s+/g, " ").trim();
       if (app === "telegram" && rest) {
-        const w = rest.replace(/^(?:для|контакту)\s+/i, "").split(/\s+/), two = w.length === 2 || w.length > 2 && /(ову|еву|ину|ой|ому|ему|скому|цкому)$/i.test(w[1]);
+        const w = rest.replace(/^(?:для|контакту)\s+/i, "").split(/\s+/), two = w.length >= 2 && /(ову|еву|ину|ыну|ому|ему|скому|цкому|ичу|овой|евой|иной)$/i.test(w[1]);
         const nm = w.slice(0, two ? 2 : 1).join(" "), tx = w.slice(two ? 2 : 1).join(" ").replace(/^(?:что|чтобы)\s+/i, "");
         return [{ name: "send_message", args: { app, to: nm, text: tx, _full: !tx } }];
       }
@@ -4054,7 +4075,7 @@ function localCalls(text) {
       let text2 = "";
       if (sp.to && sp.text) {
         const nw = rest.split(/\s+/);
-        text2 = nw.slice(nw.length - sp.text.split(" ").length).join(" ");
+        text2 = nw.slice(nw.length - sp.text.split(" ").length).join(" ").replace(/^(?:что|чтобы)\s+/i, "");
       }
       return [{ name: "send_message", args: { app, to: sp.to ? sp.to.name : "", text: text2, _full: !rest || !!(sp.to && !sp.text) } }];
     }
