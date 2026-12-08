@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v46</span></h2>
+    <h2>Настройки <span class="ver">v49</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "46";
+const APP_VERSION = "49";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -565,7 +565,7 @@ const LOOKS = [
   { id: "galaxy", name: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430" },
   { id: "neon", name: "\u041D\u0435\u043E\u043D" },
   { id: "plasma", name: "\u041F\u043B\u0430\u0437\u043C\u0430" },
-  { id: "radar", name: "\u0420\u0430\u0434\u0430\u0440" },
+  { id: "radar", name: "\u041A\u043E\u043C\u043F\u0430\u0441" },
   { id: "planet", name: "\u041F\u043B\u0430\u043D\u0435\u0442\u0430" }
 ];
 let lookIdx = Math.max(0, LOOKS.findIndex((l) => l.id === localStorage.getItem("gw_look")));
@@ -2427,6 +2427,19 @@ function contactsContext() {
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A\u043E\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442. \u0418\u043C\u044F \u0438\u0437 \u043E\u0442\u0432\u0435\u0442\u0430 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u043F\u0435\u0440\u0435\u0434\u0430\u0439 \u0432 ${p.tool}.`;
   if (p && p.type === "choose") hint = `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u043E\u043C\u0443 \u0438\u0437 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u044B\u0445 \u0437\u0432\u043E\u043D\u0438\u0442\u044C (${p.options.map((o, i) => i + 1 + " \u2014 " + o.name + " " + o.number).join("; ")}). \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 call_number \u0441 \u043D\u043E\u043C\u0435\u0440\u043E\u043C \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E.`;
+  if (p && p.type === "inbox") hint = "\n\u0421\u0415\u0419\u0427\u0410\u0421: \u0447\u0438\u0442\u0430\u0435\u043C \u043D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. " + {
+    app: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B: \u0438\u0437 WhatsApp, Telegram \u0438\u043B\u0438 \u0432\u0435\u0437\u0434\u0435 \u2192 inbox_answer(action: app).",
+    pick: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u0447\u044C\u0438 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C. \u0427\u0430\u0442\u044B: " + (p.list || []).map((c, i) => i + 1 + ") " + c.chat).join(", ") + " \u2192 inbox_answer(action: pick, value).",
+    after: "\u0422\u044B \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043E\u0442 \xAB" + (p.cur && p.cur.chat) + "\xBB. \xAB\u041E\u0442\u0432\u0435\u0442\u044C\xBB \u2192 reply (value \u2014 \u0442\u0435\u043A\u0441\u0442, \u0435\u0441\u043B\u0438 \u0441\u043A\u0430\u0437\u0430\u043D \u0441\u0440\u0430\u0437\u0443: \xAB\u043E\u0442\u0432\u0435\u0442\u044C \u0435\u043C\u0443 \u0447\u0442\u043E \u044F \u043F\u0435\u0440\u0435\u0437\u0432\u043E\u043D\u044E\xBB \u2192 value: \xAB\u042F \u043F\u0435\u0440\u0435\u0437\u0432\u043E\u043D\u044E\xBB); \xAB\u0434\u0430\u043B\u044C\u0448\u0435\xBB \u2192 next; \xAB\u043F\u043E\u0432\u0442\u043E\u0440\u0438\xBB \u2192 repeat; \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 \u0435\u043C\u0443\xBB \u2192 call; \xAB\u0445\u0432\u0430\u0442\u0438\u0442\xBB \u2192 stop."
+  }[p.step];
+  if (p && p.type === "msg") hint = "\n\u0421\u0415\u0419\u0427\u0410\u0421: \u0438\u0434\u0451\u0442 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0432 " + (MSG_APP[p.app] || "\u043C\u0435\u0441\u0441\u0435\u043D\u0434\u0436\u0435\u0440") + (p.to ? " \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0443 \xAB" + p.to.name + "\xBB" : "") + (p.text ? ", \u0442\u0435\u043A\u0441\u0442: \xAB" + p.text + "\xBB" : "") + ". " + {
+    app: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B: WhatsApp \u0438\u043B\u0438 Telegram \u2192 message_answer(action: app).",
+    to: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u2192 message_answer(action: to, value: \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440).",
+    text: "\u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0414\u0418\u041A\u0422\u0423\u0415\u0422 \u0422\u0415\u041A\u0421\u0422 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u2014 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0439 \u043D\u0430 \u043D\u0435\u0433\u043E \u0438 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0439 \u0435\u0433\u043E \u043A\u0430\u043A \u043A\u043E\u043C\u0430\u043D\u0434\u0443, \u0430 \u0432\u044B\u0437\u043E\u0432\u0438 message_answer(action: text, value: \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u044B\u0439 \u0442\u0435\u043A\u0441\u0442 \u0441 \u043F\u0443\u043D\u043A\u0442\u0443\u0430\u0446\u0438\u0435\u0439).",
+    confirm: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043B\u0438. \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u044C\xBB/\xAB\u0434\u0430\xBB \u2192 send; \xAB\u0438\u0437\u043C\u0435\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u043D\u0430 \u0412\u0430\u0441\u0438\u043B\u0438\u044F\xBB \u2192 to (value: \u0412\u0430\u0441\u0438\u043B\u0438\u0439); \xAB\u0438\u0437\u043C\u0435\u043D\u0438 \u0442\u0435\u043A\u0441\u0442 \u043D\u0430 \u2026\xBB \u2192 text (value: \u043D\u043E\u0432\u044B\u0439 \u0442\u0435\u043A\u0441\u0442; \u0435\u0441\u043B\u0438 \u0442\u0435\u043A\u0441\u0442\u0430 \u043D\u0435\u0442 \u2014 \u043F\u0443\u0441\u0442\u043E\u0439); \xAB\u043D\u0435 \u043D\u0430\u0434\u043E\xBB \u2192 cancel."
+  }[p.step];
+  if (p && p.type === "review") hint = `
+\u0421\u0415\u0419\u0427\u0410\u0421: \u0438\u0434\u0451\u0442 \u043E\u0431\u0437\u043E\u0440 ${p.kind === "voice" ? "\u0433\u043E\u043B\u043E\u0441\u043E\u0432" : "\u0432\u0438\u0434\u043E\u0432"}. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 review_answer (next \u2014 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439, prev \u2014 \u043D\u0430\u0437\u0430\u0434, keep \u2014 \u043E\u0441\u0442\u0430\u0432\u044C \u044D\u0442\u043E\u0442/\u0441\u0442\u043E\u043F/\u0434\u0430\u0432\u0430\u0439 \u044D\u0442\u043E\u0442, cancel \u2014 \u043E\u0442\u043C\u0435\u043D\u0430).`;
   if (p && p.type === "edit") hint = p.step === "number" ? `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0438\u0434\u0451\u0442 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 \xAB${p.c.name}\xBB. \u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B \u043D\u043E\u0432\u044B\u0439 \u043D\u043E\u043C\u0435\u0440. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 edit_contact_answer (text: \u043D\u043E\u043C\u0435\u0440 \u0446\u0438\u0444\u0440\u0430\u043C\u0438 \u0438\u043B\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB).` : `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0438\u0434\u0451\u0442 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 \xAB${p.c.name}\xBB. \u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 edit_contact_answer (text: \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F \u0438\u043B\u0438 \xAB\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C\xBB).`;
@@ -2495,6 +2508,664 @@ function contactsListSpeech(countOnly) {
   const seq = [];
   for (let i = 0; i < n; i += 12) seq.push(names.slice(i, i + 12).join(", ") + ".");
   return { text: head + (n > 12 ? " \u0427\u0442\u043E\u0431\u044B \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u044D\u043A\u0440\u0430\u043D." : ""), seq };
+}
+function reviewShow(kind, idx, first) {
+  if (kind === "voice") {
+    const vl = voiceList(), v = vl[(idx + vl.length) % vl.length];
+    S.voice = v.v;
+    saveSettings();
+    try {
+      $("sVoice").value = v.v;
+    } catch (e) {
+    }
+    return (first ? "\u041E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432. \u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435: \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439, \u043D\u0430\u0437\u0430\u0434 \u0438\u043B\u0438 \u043E\u0441\u0442\u0430\u0432\u044C \u044D\u0442\u043E\u0442. " : "") + "\u042F \u043C\u043E\u0433\u0443 \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u044C \u0442\u0430\u043A. \u042D\u0442\u043E \u0433\u043E\u043B\u043E\u0441 " + v.v + ".";
+  }
+  setLook(idx);
+  return (first ? "\u041E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432. \u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435: \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439, \u043D\u0430\u0437\u0430\u0434 \u0438\u043B\u0438 \u043E\u0441\u0442\u0430\u0432\u044C \u044D\u0442\u043E\u0442. " : "") + "\u0412\u0438\u0434 " + LOOKS[lookIdx].name + ".";
+}
+function reviewTools(c, a, out, res) {
+  if (c.name === "review") {
+    const kind = a.kind === "voice" ? "voice" : "look";
+    const vl = voiceList(), cur = kind === "voice" ? Math.max(0, vl.findIndex((x) => x.v === S.voice)) : lookIdx;
+    const idx = cur + 1;
+    setPending({ type: "review", kind, idx, orig: kind === "voice" ? S.voice : lookIdx });
+    out.push(reviewShow(kind, idx, true));
+    res.listen = true;
+    return true;
+  }
+  if (c.name === "_review" || c.name === "review_answer") {
+    const p = pendingNow();
+    if (!p || p.type !== "review") {
+      out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432 \u0438\u043B\u0438 \u043E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432.");
+      return true;
+    }
+    const act = a.action, n = p.kind === "voice" ? voiceList().length : LOOKS.length;
+    if (act === "keep") {
+      setPending(null);
+      syncVoices && p.kind === "voice" && setTimeout(() => syncVoices(true), 15e3);
+      out.push(p.kind === "voice" ? "\u041E\u0441\u0442\u0430\u0432\u043B\u044F\u044E \u0433\u043E\u043B\u043E\u0441 " + S.voice + "." : "\u041E\u0441\u0442\u0430\u0432\u043B\u044F\u044E \u0432\u0438\u0434 " + LOOKS[lookIdx].name + ".");
+      return true;
+    }
+    if (act === "cancel") {
+      setPending(null);
+      if (p.kind === "voice") {
+        S.voice = p.orig;
+        saveSettings();
+        try {
+          $("sVoice").value = p.orig;
+        } catch (e) {
+        }
+      } else setLook(p.orig);
+      out.push(p.kind === "voice" ? "\u0412\u0435\u0440\u043D\u0443\u043B \u043F\u0440\u0435\u0436\u043D\u0438\u0439 \u0433\u043E\u043B\u043E\u0441." : "\u0412\u0435\u0440\u043D\u0443\u043B \u043F\u0440\u0435\u0436\u043D\u0438\u0439 \u0432\u0438\u0434.");
+      return true;
+    }
+    if (act === "next" || act === "prev") {
+      const idx = (p.idx + (act === "next" ? 1 : -1) + n) % n;
+      setPending({ type: "review", kind: p.kind, idx, orig: p.orig });
+      out.push(reviewShow(p.kind, idx, false));
+      res.listen = true;
+      return true;
+    }
+    setPending(p);
+    res.listen = true;
+    out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0438\u043B\u0438 \u043E\u0441\u0442\u0430\u0432\u044C \u044D\u0442\u043E\u0442.");
+    return true;
+  }
+  return false;
+}
+function reviewAction(t) {
+  if (/(отмен|выйди|выход|верни как было|как было|прежн|старый)/.test(t)) return "cancel";
+  if (/(предыдущ|назад|прошл|обратно|верни)/.test(t)) return "prev";
+  if (/(следующ|дальше|другой|другую|ещ[её]|не нравится|далее|некст|^нет$|^не$|листай|давай дальше)/.test(t)) return "next";
+  if (/(остав|этот|эту|это|стоп|хватит|нравится|подходит|выбира|беру|^да$|давай|супер|отлично|класс|огонь|норм|хорош)/.test(t)) return "keep";
+  return "";
+}
+const RADIO_NAME = { wifi: "Wi-Fi", bluetooth: "Bluetooth", data: "\u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442" };
+const capF = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function radioTools(c, a, out, res) {
+  if (c.name !== "toggle_radio") return false;
+  const w = a.what, on = a.on !== false, nm = RADIO_NAME[w] || "\u0421\u0432\u044F\u0437\u044C";
+  if (!APP || !APP.radio) {
+    out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    return true;
+  }
+  let st = "";
+  try {
+    st = APP.radioState(w);
+  } catch (e) {
+  }
+  if (st === "none") {
+    out.push("\u041D\u0430 \u044D\u0442\u0438\u0445 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435\u0442 " + (w === "bluetooth" ? "Bluetooth." : "\u044D\u0442\u043E\u0439 \u0441\u0432\u044F\u0437\u0438."));
+    return true;
+  }
+  if (st === (on ? "on" : "off")) {
+    out.push(capF(nm) + " \u0443\u0436\u0435 " + (on ? "\u0432\u043A\u043B\u044E\u0447\u0451\u043D" : "\u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D") + ".");
+    return true;
+  }
+  const doIt = () => {
+    let r2 = "fail";
+    try {
+      r2 = APP.radio(w, on);
+    } catch (e) {
+    }
+    return r2;
+  };
+  if (!on && w !== "bluetooth") {
+    out.push("\u0412\u044B\u043A\u043B\u044E\u0447\u0430\u044E " + nm + ".");
+    res.after = () => {
+      const r2 = doIt();
+      if (r2 === "settings") speakSeq(["\u0421\u0430\u043C \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u043D\u0435 \u043C\u043E\u0433\u0443. \u041E\u0442\u043A\u0440\u044B\u043B \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u044C."]);
+    };
+    return true;
+  }
+  const r = doIt();
+  if (r === "settings") out.push((w === "data" ? "Android \u043D\u0435 \u0434\u0430\u0451\u0442 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\u043C \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0441\u0430\u043C\u0438." : "\u0421\u0430\u043C " + (on ? "\u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C" : "\u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C") + " \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C.") + " \u041E\u0442\u043A\u0440\u044B\u043B \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u044C.");
+  else if (r === "fail") out.push("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C " + (on ? "\u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C " : "\u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C ") + nm + ".");
+  else out.push(capF(nm) + (on ? " \u0432\u043A\u043B\u044E\u0447\u0451\u043D." : " \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D."));
+  return true;
+}
+const MSG_APP = { whatsapp: "WhatsApp", telegram: "Telegram" };
+const MSG_WA = /(ватсап|вотсап|вацап|вотцап|ватцап|воцап|уатсап|what?s ?app|ват сап|вот сап)/, MSG_TG = /(телеграм|телегу|телега|телеге|telegram|телеграмм)/;
+const capFirst = (s) => {
+  s = String(s || "").trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
+function msgApps() {
+  try {
+    return APP && APP.msgApps ? JSON.parse(APP.msgApps()) : {};
+  } catch (e) {
+    return {};
+  }
+}
+function intlNumber(n) {
+  const plus = /^\s*\+/.test(n);
+  let d = digitsOf(n);
+  if (!plus && d.length === 11 && d[0] === "8") d = "7" + d.slice(1);
+  else if (!plus && d.length === 10) d = "7" + d;
+  return d;
+}
+function msgResolve(q) {
+  q = String(q || "").trim().replace(/^(?:контакт[а-яё]*|для|на)\s+/i, "");
+  if (!q) return { err: "empty" };
+  const qd = digitsOf(spokenToDigits(q));
+  if (qd.length >= 5) {
+    const c = allContacts().find((k) => {
+      const d = digitsOf(k.number).slice(-10);
+      return d.endsWith(qd.slice(-10)) || qd.endsWith(d);
+    });
+    return c ? { c } : { c: { name: sayNumber(qd), number: qd } };
+  }
+  loadSysContacts();
+  const m = matchContacts(q);
+  if (m[0] && m[0].s <= 1.2) return { c: m[0].c };
+  return { err: "none", q };
+}
+function msgSplit(rest) {
+  const w = rest.split(/\s+/).filter(Boolean);
+  for (const k of [2, 1]) {
+    if (w.length < k) continue;
+    const head = w.slice(0, k).join(" "), m = matchContacts(head);
+    if (m[0] && m[0].s <= 0.5) return { to: m[0].c, text: w.slice(k).join(" ") };
+  }
+  return { to: null, text: "" };
+}
+function dativeWord(w) {
+  if (!/^[А-ЯЁа-яё-]{2,}$/.test(w)) return w;
+  const l = w.toLowerCase(), up = (s) => w[0] === w[0].toUpperCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s, b = w.slice(0, -1);
+  if (/[оуеиыюэ]$/.test(l)) return w;
+  if (/(ова|ева|ёва|ина|ына|ская|цкая)$/.test(l)) return /ая$/.test(l) ? w.slice(0, -2) + "\u043E\u0439" : b + "\u043E\u0439";
+  if (/ия$/.test(l)) return b + "\u0438";
+  if (/[ая]$/.test(l)) return b + "\u0435";
+  if (/(ский|цкий)$/.test(l)) return w.slice(0, -2) + "\u043E\u043C\u0443";
+  if (/[йь]$/.test(l)) return b + "\u044E";
+  if (/[бвгджзклмнпрстфхцчшщ]$/.test(l)) return w + "\u0443";
+  return w;
+}
+const dativeName = (n) => String(n || "").split(/\s+/).map(dativeWord).join(" ");
+function msgConfirmText(p) {
+  const first = !p.asked;
+  p.asked = 1;
+  return (p.reply ? "\u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C " : "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C ") + dativeName(p.to.name) + " \u0432 " + MSG_APP[p.app] + ": " + p.text + (/[.!?…]$/.test(p.text) ? "" : ".") + (first ? " \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?" : " \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?");
+}
+function msgNext(p, out, res) {
+  if (!p.app) {
+    setPending(Object.assign(p, { step: "app" }));
+    out.push("\u0427\u0435\u0440\u0435\u0437 WhatsApp \u0438\u043B\u0438 Telegram?");
+    res.listen = true;
+    return;
+  }
+  if (!p.to) {
+    setPending(Object.assign(p, { step: "to" }));
+    out.push("\u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?");
+    res.listen = true;
+    return;
+  }
+  if (!p.text) {
+    setPending(Object.assign(p, { step: "text" }));
+    out.push(p.reply ? "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u043E\u0442\u0432\u0435\u0442." : "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435.");
+    res.listen = true;
+    return;
+  }
+  setPending(Object.assign(p, { step: "confirm" }));
+  out.push(msgConfirmText(p));
+  res.listen = true;
+}
+let msgJob = false;
+window.onMsgSent = (ok) => {
+  if (!msgJob) return;
+  msgJob = false;
+  vibrate(ok ? [40, 40, 40] : [120]);
+  speakSeq([ok ? "\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E." : "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0447\u0430\u0442."]);
+};
+function msgAfterReply(p, out, res) {
+  const list = p.rest ? inboxFull(p.rest) : [];
+  if (!list.length) {
+    setPending(null);
+    out.push("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.");
+    return;
+  }
+  setPending({ type: "inbox", step: "pick", list: inboxRef(list), all: p.all });
+  out.push("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E. " + inboxListSpeech(list, p.all).replace(/^Новые сообщения от/, "\u0415\u0449\u0451 \u0435\u0441\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043E\u0442").replace(/^Новое/, "\u0415\u0449\u0451 \u0435\u0441\u0442\u044C"));
+  res.listen = true;
+}
+function msgSend(p, out, res) {
+  if (p.reply) {
+    let ok = false;
+    try {
+      ok = APP.inboxReply(p.reply.app, p.reply.chat, p.text);
+    } catch (e) {
+    }
+    if (ok) {
+      vibrate([40, 40, 40]);
+      return msgAfterReply(p, out, res);
+    }
+    const r2 = msgResolve(p.reply.chat);
+    if (r2.c && r2.c.number && digitsOf(r2.c.number).length >= 7) {
+      p.to = { name: r2.c.name, number: r2.c.number };
+      p.reply = null;
+    } else {
+      setPending(null);
+      out.push("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C: \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0435 \u0443\u0436\u0435 \u0437\u0430\u043A\u0440\u044B\u0442\u043E, \u0430 \u043D\u043E\u043C\u0435\u0440\u0430 " + p.to.name + " \u043D\u0435\u0442 \u0432 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430\u0445. \u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \u0432 " + MSG_APP[p.app] + ".");
+      return;
+    }
+  }
+  if (!APP || !APP.sendMsg) {
+    setPending(null);
+    out.push("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u044F \u043C\u043E\u0433\u0443 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    return;
+  }
+  const pkg = msgApps()[p.app];
+  if (!pkg) {
+    setPending(null);
+    out.push(MSG_APP[p.app] + " \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.");
+    return;
+  }
+  let ready = false;
+  try {
+    ready = APP.msgReady();
+  } catch (e) {
+  }
+  if (!ready && !localStorage.getItem("gw_msg_asked")) {
+    localStorage.setItem("gw_msg_asked", "1");
+    setPending(p);
+    try {
+      APP.msgSetup();
+    } catch (e) {
+    }
+    out.push("\u0427\u0442\u043E\u0431\u044B \u044F \u0441\u0430\u043C \u043D\u0430\u0436\u0438\u043C\u0430\u043B \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0432 \u0441\u043F\u0435\u0446\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u044F\u0445 \u0441\u043B\u0443\u0436\u0431\u0443 \xABGemini \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB. \u042F \u043E\u0442\u043A\u0440\u044B\u043B \u044D\u0442\u043E\u0442 \u044D\u043A\u0440\u0430\u043D. \u041F\u043E\u0442\u043E\u043C \u0432\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u0438 \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u044C.");
+    return;
+  }
+  setPending(null);
+  let r = "fail";
+  try {
+    r = APP.sendMsg(pkg, intlNumber(p.to.number), p.text, ready);
+  } catch (e) {
+  }
+  if (r === "auto") {
+    msgJob = true;
+    res.quiet = true;
+    setState("idle", "\u2709 " + MSG_APP[p.app] + "\u2026");
+    return;
+  }
+  if (r === "manual") {
+    out.push("\u041E\u0442\u043A\u0440\u044B\u043B \u0447\u0430\u0442. " + (p.app === "whatsapp" ? "\u0422\u0435\u043A\u0441\u0442 \u0443\u0436\u0435 \u0432\u0441\u0442\u0430\u0432\u043B\u0435\u043D \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C." : "\u0422\u0435\u043A\u0441\u0442 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D \u2014 \u0432\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u0435\u0433\u043E \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C.") + " \u0427\u0442\u043E\u0431\u044B \u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u043B \u0441\u0430\u043C, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043D\u0430\u0441\u0442\u0440\u043E\u0439 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439.");
+    return;
+  }
+  out.push("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043A\u0440\u044B\u0442\u044C " + MSG_APP[p.app] + ".");
+}
+function msgAnswer(p, action, value, out, res) {
+  value = String(value || "").trim();
+  if (action === "cancel") {
+    setPending(null);
+    out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E.");
+    return;
+  }
+  if (action === "app") {
+    const a = /tele|телег/i.test(value) ? "telegram" : /wh|ват|вот|вац/i.test(value) ? "whatsapp" : "";
+    if (!a) {
+      setPending(p);
+      out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435: WhatsApp \u0438\u043B\u0438 Telegram.");
+      res.listen = true;
+      return;
+    }
+    p.app = a;
+    return msgNext(p, out, res);
+  }
+  if (action === "to") {
+    if (!value) {
+      p.to = null;
+      return msgNext(p, out, res);
+    }
+    const r = msgResolve(value);
+    if (!r.c) {
+      p.to = null;
+      setPending(Object.assign(p, { step: "to" }));
+      out.push("\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 " + value + " \u043D\u0435\u0442. \u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?");
+      res.listen = true;
+      return;
+    }
+    p.to = { name: r.c.name, number: r.c.number };
+    p.reply = null;
+    return msgNext(p, out, res);
+  }
+  if (action === "text") {
+    if (!value) {
+      p.text = "";
+      return msgNext(p, out, res);
+    }
+    p.text = capFirst(value);
+    return msgNext(p, out, res);
+  }
+  if (action === "send") return msgSend(p, out, res);
+  setPending(p);
+  out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u044C, \u0438\u0437\u043C\u0435\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0438\u043B\u0438 \u0438\u0437\u043C\u0435\u043D\u0438 \u0442\u0435\u043A\u0441\u0442.");
+  res.listen = true;
+}
+function msgParseLocal(p, raw) {
+  const t = normName(raw);
+  if (/^(нет|не надо|отмена|отмени|не отправляй|стоп|хватит)/.test(t)) return ["cancel", ""];
+  if (p.step === "app") return ["app", MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : t];
+  if (p.step === "to") return ["to", raw.replace(/^(?:отправь|кому|для|контакту)\s+/i, "")];
+  if (p.step === "text") return ["text", raw];
+  let m;
+  if ((m = raw.match(/(?:измени|поменяй|исправь|замени|смени)[а-яё]*\s+(?:контакт|получател|адресат|кому|имя)[а-яё]*\s*(?:на|для)?\s*(.*)$/i)) || (m = raw.match(/^(?:нет[, ]+)?(?:другому|отправь|отправить|для)\s+([^ ].*)$/i)) && !/^(?:сообщени|его|это|е[её]|уже|сейчас|пожалуйста|давай|сразу)/i.test(m[1]))
+    return ["to", m[1]];
+  if (m = raw.match(/(?:измени|поменяй|исправь|замени|смени|перепиши)[а-яё]*\s+(?:текст[а-яё]*|сообщени[а-яё]*)(?:\s+сообщени[а-яё]*)?\s*(?:на)?\s*[:,]?\s*(.*)$/i)) return ["text", m[1]];
+  if (/^(да|отправ|шли|посылай|давай|верно|ок|окей|всё верно|все верно|так|можно|конечно)/.test(t)) return ["send", ""];
+  return ["", ""];
+}
+function msgTools(c, a, out, res) {
+  if (c.name === "message_setup") {
+    try {
+      APP.msgSetup();
+      out.push("\u041E\u0442\u043A\u0440\u044B\u043B \u0441\u043F\u0435\u0446\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u0438. \u0412\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0441\u043B\u0443\u0436\u0431\u0443 \xABGemini \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB.");
+    } catch (e) {
+      out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    }
+    return true;
+  }
+  if (c.name === "send_message") {
+    const p = { type: "msg", app: a.app === "telegram" || a.app === "whatsapp" ? a.app : "", to: null, text: a.text ? capFirst(a.text) : "" };
+    const ap = msgApps(), ks = Object.keys(ap);
+    if (!p.app && ks.length === 1) p.app = ks[0];
+    if (p.app && APP && APP.msgApps && !ap[p.app]) {
+      setPending(null);
+      out.push(MSG_APP[p.app] + " \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.");
+      return true;
+    }
+    if (APP && APP.msgApps && !ks.length) {
+      setPending(null);
+      out.push("\u041D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435\u0442 \u043D\u0438 WhatsApp, \u043D\u0438 Telegram.");
+      return true;
+    }
+    if (APP && APP.requestContacts && !hasBook()) {
+      try {
+        APP.requestContacts();
+      } catch (e) {
+      }
+    }
+    if (a.to) {
+      const r = msgResolve(a.to);
+      if (r.c) p.to = { name: r.c.name, number: r.c.number };
+      else {
+        setPending(Object.assign(p, { step: "to" }));
+        out.push("\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 " + a.to + " \u043D\u0435\u0442. \u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?");
+        res.listen = true;
+        return true;
+      }
+    }
+    msgNext(p, out, res);
+    return true;
+  }
+  if (c.name === "_msg" || c.name === "message_answer") {
+    const p = pendingNow();
+    if (!p || p.type !== "msg") {
+      out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 WhatsApp.");
+      return true;
+    }
+    if (c.name === "_msg") {
+      const [act, val] = msgParseLocal(p, a.text);
+      msgAnswer(p, act, val, out, res);
+    } else msgAnswer(p, a.action, a.value, out, res);
+    return true;
+  }
+  return false;
+}
+const INBOX_ALL = /(везде|всех|все|оба|отовсюду|обоих|отовсюд|и там и там|из всех|все источники|всё)/;
+const IB_ORD = [["\u043F\u0435\u0440\u0432", 0], ["\u0432\u0442\u043E\u0440", 1], ["\u0442\u0440\u0435\u0442", 2], ["\u0447\u0435\u0442\u0432", 3], ["\u043F\u044F\u0442", 4], ["\u0448\u0435\u0441\u0442", 5], ["\u0441\u0435\u0434\u044C\u043C", 6], ["\u043F\u043E\u0441\u043B\u0435\u0434\u043D", -1]];
+const cleanSpeech = (s) => String(s || "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}\u{200E}]/gu, "").replace(/\s+/g, " ").trim();
+function inboxChats(app) {
+  let a = [];
+  try {
+    a = JSON.parse(APP.inbox());
+  } catch (e) {
+  }
+  const map = /* @__PURE__ */ new Map();
+  for (const m of a) {
+    if (app && app !== "all" && m.app !== app) continue;
+    const k = m.app + "|" + m.chat;
+    if (!map.has(k)) map.set(k, { app: m.app, chat: m.chat, group: !!m.group, msgs: [], last: 0 });
+    const c = map.get(k);
+    c.msgs.push(m);
+    c.last = Math.max(c.last, m.t || 0);
+    if (m.group) c.group = true;
+  }
+  const out = [...map.values()];
+  out.forEach((c) => c.msgs.sort((x, y) => (x.t || 0) - (y.t || 0)));
+  return out.sort((x, y) => y.last - x.last);
+}
+function inboxRef(list) {
+  return list.map((c) => ({ app: c.app, chat: c.chat }));
+}
+function inboxMatch(q, list) {
+  const t = normName(q).replace(/^(?:прочитай|прочти|почитай|давай|читай|зачитай|открой)\s+/, "").replace(/^(?:сообщени[а-яё]*|чат[а-яё]*|групп[а-яё]*|переписк[а-яё]*)\s+/, "").replace(/^(?:от|у|из|с|со)\s+/, "").replace(/^(?:чат[а-яё]*|групп[а-яё]*)\s+/, "").trim();
+  if (!t) return -1;
+  for (const [w, i] of IB_ORD) if (new RegExp("^(?:" + w + ")").test(t)) return i < 0 ? list.length - 1 : i < list.length ? i : -1;
+  const d = t.match(/^(\d+)/);
+  if (d) {
+    const i = +d[1] - 1;
+    return i >= 0 && i < list.length ? i : -1;
+  }
+  const qw = nameWords(t);
+  if (!qw.length) return -1;
+  let best = -1, bs = 9;
+  list.forEach((c, i) => {
+    const nw = nameWords(c.chat);
+    if (!nw.length) return;
+    let s = 0;
+    for (const w of qw) {
+      let b = 9;
+      for (const n of nw) b = Math.min(b, wordDist(w, n));
+      s += b;
+    }
+    s /= qw.length;
+    if (s < bs) {
+      bs = s;
+      best = i;
+    }
+  });
+  return bs <= 1 ? best : -1;
+}
+function inboxListSpeech(list, all) {
+  const one = (c) => c.chat + (all ? " \u0432 " + MSG_APP[c.app] : "") + (c.msgs.length > 1 ? ", " + c.msgs.length + " " + plural(c.msgs.length, "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F", "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439") : "");
+  if (list.length === 1) return "\u041D\u043E\u0432\u043E\u0435 " + (list[0].msgs.length > 1 ? list[0].msgs.length + " " + plural(list[0].msgs.length, "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435", "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F", "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439") : "\u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435") + " \u043E\u0442: " + list[0].chat + (all ? " \u0432 " + MSG_APP[list[0].app] : "") + ". \u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C?";
+  const shown = list.slice(0, 6), more = list.length - shown.length;
+  return "\u041D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043E\u0442 " + list.length + " " + plural(list.length, "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430", "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432", "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432") + ": " + shown.map(one).join("; ") + (more > 0 ? "; \u0438 \u0435\u0449\u0451 " + more : "") + ". \u0427\u044C\u0438 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C?";
+}
+function inboxStart(a, out, res) {
+  if (!APP || !APP.inbox) {
+    out.push("\u0427\u0438\u0442\u0430\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u044F \u043C\u043E\u0433\u0443 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    return;
+  }
+  let app = a.app === "whatsapp" || a.app === "telegram" || a.app === "all" ? a.app : "";
+  const ap = msgApps(), ks = Object.keys(ap);
+  if (APP.msgApps && !ks.length) {
+    out.push("\u041D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435\u0442 \u043D\u0438 WhatsApp, \u043D\u0438 Telegram.");
+    return;
+  }
+  if (app && app !== "all" && APP.msgApps && !ap[app]) {
+    out.push(MSG_APP[app] + " \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.");
+    return;
+  }
+  let ready = false;
+  try {
+    ready = APP.inboxReady();
+  } catch (e) {
+  }
+  if (!ready) {
+    try {
+      APP.inboxSetup();
+    } catch (e) {
+    }
+    out.push("\u0427\u0442\u043E\u0431\u044B \u044F \u0432\u0438\u0434\u0435\u043B \u043D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F, \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F\u043C \u0434\u043B\u044F \xABGemini \u2014 \u0447\u0442\u0435\u043D\u0438\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB. \u042F \u043E\u0442\u043A\u0440\u044B\u043B \u044D\u0442\u043E\u0442 \u044D\u043A\u0440\u0430\u043D. \u0421\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F, \u043F\u0440\u0438\u0448\u0435\u0434\u0448\u0438\u0435 \u043F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E, \u044F \u0441\u043C\u043E\u0433\u0443 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C.");
+    return;
+  }
+  if (a.from) {
+    const list = inboxChats(app || "all"), i = inboxMatch(a.from, list);
+    if (i >= 0) return inboxReadChat(list, i, app === "all" || !app, out, res);
+    if (!list.length) {
+      out.push("\u041D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043D\u0435\u0442.");
+      return;
+    }
+    setPending({ type: "inbox", step: "pick", list: inboxRef(list), all: !app || app === "all" });
+    out.push("\u041E\u0442 " + a.from + " \u043D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043D\u0435\u0442. " + inboxListSpeech(list, !app || app === "all"));
+    res.listen = true;
+    return;
+  }
+  if (!app) {
+    if (ks.length === 1) app = ks[0];
+    else {
+      setPending({ type: "inbox", step: "app" });
+      out.push("\u041E\u0442\u043A\u0443\u0434\u0430 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C: \u0438\u0437 WhatsApp, \u0438\u0437 Telegram \u0438\u043B\u0438 \u0432\u0435\u0437\u0434\u0435?");
+      res.listen = true;
+      return;
+    }
+  }
+  inboxShow(app, out, res);
+}
+function inboxShow(app, out, res) {
+  const list = inboxChats(app), all = app === "all";
+  if (!list.length) {
+    setPending(null);
+    out.push(all ? "\u041D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043D\u0435\u0442." : "\u041D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u0432 " + MSG_APP[app] + " \u043D\u0435\u0442.");
+    return;
+  }
+  setPending({ type: "inbox", step: "pick", list: inboxRef(list), all });
+  out.push(inboxListSpeech(list, all));
+  res.listen = true;
+}
+function inboxReadChat(list, i, all, out, res) {
+  const c = list[i], ms = c.msgs.slice(-6), skipped = c.msgs.length - ms.length;
+  let s = c.group ? "\u0413\u0440\u0443\u043F\u043F\u0430 " + c.chat + (all ? " \u0432 " + MSG_APP[c.app] : "") + ". " : c.chat + (all ? " \u0432 " + MSG_APP[c.app] : "") + " \u043F\u0438\u0448\u0435\u0442: ";
+  if (skipped > 0) s += "\u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 " + ms.length + " \u0438\u0437 " + c.msgs.length + ". ";
+  let prev = "";
+  for (const m of ms) {
+    const txt = cleanSpeech(m.text) || "\u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0435";
+    const who = c.group && m.sender && m.sender !== c.chat ? m.sender.replace(new RegExp("^" + c.chat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":\\s*"), "") : "";
+    s += (who && who !== prev ? who + ": " : "") + txt + (/[.!?…]$/.test(txt) ? " " : ". ");
+    prev = who;
+  }
+  try {
+    APP.inboxRead(c.app, c.chat);
+  } catch (e) {
+  }
+  const rest = inboxRef(list.filter((_, k) => k !== i));
+  setPending({ type: "inbox", step: "after", cur: { app: c.app, chat: c.chat, group: c.group, canReply: c.msgs.some((m) => m.canReply) }, list: rest, all, lastText: s.trim() + " \u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C?" });
+  out.push(s.trim() + (rest.length ? " \u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C \u0438\u043B\u0438 \u0447\u0438\u0442\u0430\u0442\u044C \u0434\u0430\u043B\u044C\u0448\u0435?" : " \u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C?"));
+  res.listen = true;
+}
+function inboxFull(ref) {
+  const now = inboxChats("all");
+  return ref.map((r) => now.find((c) => c.app === r.app && c.chat === r.chat)).filter(Boolean);
+}
+function inboxParse(p, raw) {
+  const t = normName(raw);
+  if (/^(нет|не надо|не нужно|хватит|стоп|отмена|отмени|всё хватит|все хватит|закончи|не отвечай|ладно потом|потом)/.test(t)) return ["stop", ""];
+  if (p.step === "app") {
+    if (MSG_WA.test(t)) return ["app", "whatsapp"];
+    if (MSG_TG.test(t)) return ["app", "telegram"];
+    if (INBOX_ALL.test(t)) return ["app", "all"];
+    return ["", ""];
+  }
+  if (p.step === "pick") {
+    if (p.list.length === 1 && /^(да|прочитай|читай|давай|прочти|конечно|ага|ок)/.test(t)) return ["pick", "1"];
+    if (/^(?:прочитай |читай |давай )?(все|всё|всех|подряд|все подряд|всё подряд|по порядку)$/.test(t)) return ["pick", "1"];
+    if (inboxMatch(raw, inboxFull(p.list)) >= 0) return ["pick", raw];
+    return ["", ""];
+  }
+  if (p.step === "after") {
+    if (/^(?:позвони|набери|позвонить|звони)\s*(?:ему|ей|им)?$/.test(t)) return ["call", ""];
+    if (/^(повтори|ещё раз|еще раз|прочитай ещё раз|прочитай еще раз|не расслышал)/.test(t)) return ["repeat", ""];
+    if (/^(?:да[, ]*)?(?:ответь|ответить|ответим|отвечай|напиши|давай ответим|давай ответ|да)(?:\s|$)/.test(t)) {
+      const txt = raw.replace(/^\s*(?:да[,.]?\s*)?(?:давай\s+)?(?:ответь|ответить|ответим|отвечай|напиши|ответ)[а-яё]*(?:\s+(?:ему|ей|им|в\s+ответ))?(?:\s*[,:]?\s*что(?=\s|$))?\s*[,:]?\s*/i, "").trim();
+      return ["reply", txt];
+    }
+    if (/^(дальше|следующ|ещё|еще|давай дальше|читай дальше|другой|другое|следующее|продолжай)/.test(t)) return ["next", ""];
+    if (p.list.length && inboxMatch(raw, inboxFull(p.list)) >= 0) return ["pick", raw];
+    return ["", ""];
+  }
+  return ["", ""];
+}
+function inboxAnswer(p, action, value, out, res) {
+  value = String(value || "").trim();
+  if (action === "stop") {
+    setPending(null);
+    out.push("\u0425\u043E\u0440\u043E\u0448\u043E.");
+    return;
+  }
+  if (p.step === "app" || action === "app") {
+    const a = /tele|телег/i.test(value) ? "telegram" : /wh|ват|вот|вац/i.test(value) ? "whatsapp" : /all|везде|все|всё/i.test(value) ? "all" : "";
+    if (!a) {
+      setPending(p);
+      out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435: WhatsApp, Telegram \u0438\u043B\u0438 \u0432\u0435\u0437\u0434\u0435.");
+      res.listen = true;
+      return;
+    }
+    return inboxShow(a, out, res);
+  }
+  const list = inboxFull(p.list || []);
+  if (action === "pick") {
+    if (!list.length) {
+      setPending(null);
+      out.push("\u0411\u043E\u043B\u044C\u0448\u0435 \u043D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043D\u0435\u0442.");
+      return;
+    }
+    let i = /^\d+$/.test(value) ? +value - 1 : inboxMatch(value, list);
+    if (i < 0 || i >= list.length) {
+      setPending(p);
+      out.push("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u0442\u0430\u043A\u043E\u0433\u043E. " + inboxListSpeech(list, p.all));
+      res.listen = true;
+      return;
+    }
+    return inboxReadChat(list, i, p.all, out, res);
+  }
+  if (action === "next") {
+    if (!list.length) {
+      setPending(null);
+      out.push("\u0411\u043E\u043B\u044C\u0448\u0435 \u043D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043D\u0435\u0442.");
+      return;
+    }
+    return inboxReadChat(list, 0, p.all, out, res);
+  }
+  if (!p.cur) {
+    setPending(p);
+    out.push("\u0427\u044C\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C?");
+    res.listen = true;
+    return;
+  }
+  if (action === "repeat") {
+    setPending(p);
+    out.push(p.lastText || "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0442\u0432\u0435\u0442\u044C \u0438\u043B\u0438 \u0434\u0430\u043B\u044C\u0448\u0435.");
+    res.listen = true;
+    return;
+  }
+  if (action === "call") {
+    setPending(null);
+    return contactTools({ name: "call_contact" }, { name: p.cur.chat }, out, res);
+  }
+  if (action === "reply") {
+    const m = { type: "msg", app: p.cur.app, to: { name: p.cur.chat, number: "" }, text: value ? capFirst(value) : "", reply: { app: p.cur.app, chat: p.cur.chat }, rest: p.list, all: p.all };
+    return msgNext(m, out, res);
+  }
+  setPending(p);
+  out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0442\u0432\u0435\u0442\u044C, \u0434\u0430\u043B\u044C\u0448\u0435 \u0438\u043B\u0438 \u0445\u0432\u0430\u0442\u0438\u0442.");
+  res.listen = true;
+}
+function inboxTools(c, a, out, res) {
+  if (c.name === "read_messages") {
+    inboxStart(a || {}, out, res);
+    return true;
+  }
+  if (c.name === "_inbox" || c.name === "inbox_answer") {
+    const p = pendingNow();
+    if (!p || p.type !== "inbox") {
+      inboxStart({}, out, res);
+      return true;
+    }
+    inboxAnswer(p, a.action, a.value, out, res);
+    return true;
+  }
+  return false;
 }
 function contactTools(c, a, out, res) {
   if (c.name === "save_contact") {
@@ -2918,7 +3589,34 @@ function localCalls(text) {
   const raw = String(text);
   let p = pendingNow();
   const CMD = /^(позвони|позвонить|набери|набрать|звони|вызови|сохрани|добавь|создай|есть ли|найди|удали|отмени|запомни|прочитай|поставь|таймер|будильник|разбуди|открой|включи|выключи|пауза|следующ)/;
-  if (p && p.type !== "confirmCall" && CMD.test(t) && !(p.type === "contact" && p.step === "number" && /\d/.test(raw))) {
+  if (!(p && p.type === "msg" && (p.step === "text" || p.step === "confirm" && /^(?:отправ[а-яё]*|пошли|шли)(?:\s+(?:это|его|мое|моё))?(?:\s+(?:сообщени[а-яё]*|смс))?$/.test(t)))) {
+    if (/(настро|включи)[а-яё]*\s+(отправк|служб)[а-яё]*\s+сообщ/.test(t)) return [{ name: "message_setup", args: {} }];
+    if (/^(?:отправь|отправить|напиши|написать|пошли|послать|скинь|черкни|отправьте|напишите)(?:\s|$)/.test(t) && (/сообщ|смс|sms|эсэмэс/.test(t) || MSG_WA.test(t) || MSG_TG.test(t))) {
+      const app = MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : "";
+      let rest = raw.replace(/^\s*\S+\s*/, "").replace(/^(?:мне\s+)?(?:сообщени[а-яё]*|смс|sms|эсэмэс)\s*/i, "").replace(/^(?:в|во|через|по)\s+\S+\s*/i, (m0) => MSG_WA.test(normName(m0)) || MSG_TG.test(normName(m0)) ? "" : m0).trim();
+      rest = rest.replace(new RegExp("(?:^|\\s)(?:\u0432|\u0432\u043E|\u0447\u0435\u0440\u0435\u0437|\u043F\u043E)\\s+(?:" + MSG_WA.source + "|" + MSG_TG.source + ")[\u0430-\u044F\u0451a-z]*", "i"), " ").replace(/\s+/g, " ").trim();
+      const sp = rest ? msgSplit(normName(rest).replace(/^(?:для|контакту)\s+/, "")) : { to: null, text: "" };
+      let text2 = "";
+      if (sp.to && sp.text) {
+        const nw = rest.split(/\s+/);
+        text2 = nw.slice(nw.length - sp.text.split(" ").length).join(" ");
+      }
+      return [{ name: "send_message", args: { app, to: sp.to ? sp.to.name : "", text: text2, _full: !rest || !!(sp.to && !sp.text) } }];
+    }
+  }
+  if (p && p.type === "msg") return [{ name: "_msg", args: { text: raw } }];
+  if (p && p.type === "inbox") {
+    const [act, val] = inboxParse(p, raw);
+    if (act) return [{ name: "_inbox", args: { action: act, value: val } }];
+    setPending(null);
+    p = null;
+  }
+  if (!/^(?:отправ|напиш|пошли|послать|скинь|черкни)/.test(t) && (/(какие|есть|прочитай|прочти|почитай|покажи|зачитай|читай|проверь|нов[а-яё]+|непрочитан|пришл|пришло|что пишут|кто писал|кто пишет)/.test(t) && /(сообщени|смс|переписк|ватсап|вотсап|вацап|телеграм|телеге|whats|telegram)/.test(t) || /^(кто (мне )?(писал|пишет|написал)|что (мне )?(пишут|пишет|написал|прислал))/.test(t))) {
+    const app = MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : /(везде|всех|все сообщения|отовсюду|оба)/.test(t) ? "all" : "";
+    const fm = raw.match(/\sот\s+(.+?)(?:\s+(?:в|из|во)\s+\S+)?$/i) || raw.match(/^\s*что\s+(?:мне\s+)?(?:пишет|написал[аи]?|прислал[аи]?)\s+(.+?)(?:\s+(?:в|из|во)\s+\S+)?$/i);
+    return [{ name: "read_messages", args: { app, from: fm ? fm[1].trim() : "" } }];
+  }
+  if (p && p.type !== "confirmCall" && p.type !== "review" && CMD.test(t) && !(p.type === "contact" && p.step === "number" && /\d/.test(raw))) {
     setPending(null);
     p = null;
   }
@@ -2928,6 +3626,12 @@ function localCalls(text) {
     if (!CMD.test(t)) return [{ name: "_say", args: { text: "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: Spotify \u0438\u043B\u0438 \u043F\u043B\u0435\u0435\u0440.", listen: true } }];
   }
   if (p && p.type === "edit") return [{ name: "_edit", args: { text: raw } }];
+  if (p && p.type === "review") {
+    const ra = reviewAction(t);
+    if (ra || !CMD.test(t)) return [{ name: "_review", args: { action: ra } }];
+    setPending(null);
+    p = null;
+  }
   if (p && p.type === "dial") return [{ name: "call_number", args: { number: raw } }];
   if (p && p.type === "choose") return [{ name: "_choose", args: { text: raw } }];
   if (p && p.type === "who") return [{ name: p.tool, args: { name: raw } }];
@@ -2955,10 +3659,17 @@ function localCalls(text) {
     if (/(включ|постав|запуст|продолж|играй|сыграй|вруби|открой|давай)/.test(t) || p && p.type === "musicSource") return [{ name: "music", args: { action: "play", source, make_default } }];
   }
   if (/камер/.test(t) && /(системн|анимац|выдвижн|настро)/.test(t)) return [{ name: "camera_setup", args: {} }];
+  if (/(обзор|перебери|покажи все|прослушать|послушать все|все голоса|все виды|листать)/.test(t) && !/контакт/.test(t))
+    return [{ name: "review", args: { kind: /голос/.test(t) ? "voice" : "look" } }];
+  {
+    const RW = /(вай ?фай|wi ?fi|wifi|вайфай|вафай)/.test(t) ? "wifi" : /(блют[уо][зс]|bluetooth|блю ?туз|блютус)/.test(t) ? "bluetooth" : /(интернет|мобильн[а-я]* данн|передач[а-я]* данн|мобильн[а-я]* сет)/.test(t) ? "data" : "";
+    if (RW && /^(включи|выключи|отключи|включить|выключить|отключить|вруби|выруби|подключи|запусти|останови|убери)/.test(t))
+      return [{ name: "toggle_radio", args: { what: RW, on: !/^(выключ|отключ|выруб|останов|убер)/.test(t) } }];
+  }
   if (BACK_RE.test(t) && /(вид|дизайн|оформлени|стиль|внешн)/.test(t) && !/голос/.test(t)) return [{ name: "change_look", args: { back: true } }];
   if (BACK_RE.test(t) && /голос/.test(t)) return [{ name: "change_voice", args: { back: true } }];
-  if (/(мени|меня|поменя|измени|другой|другую|следующ|переключи|сделай|включи|поставь)[а-я]*\s+(вид|дизайн|оформлени|тем[уаы]|стиль|внешн|вит)/.test(t) || /^(мини|смени|сменить)[ -]?ви[дт]/.test(t) || /^(вид|дизайн|стиль|тема)\s+[а-я0-9]+$/.test(t) || /^(сфера|пульс|галактика|неон|космос|плазма|радар|планета)$/.test(t)) {
-    const nm = (t.match(/(сфер|шар|пульс|волн|галактик|космос|звезд|звёзд|неон|плазм|капл|жидк|радар|тактич|планет|точк|3д)/) || [])[1];
+  if (/(мени|меня|поменя|измени|другой|другую|следующ|переключи|сделай|включи|поставь)[а-я]*\s+(вид|дизайн|оформлени|тем[уаы]|стиль|внешн|вит)/.test(t) || /^(мини|смени|сменить)[ -]?ви[дт]/.test(t) || /^(вид|дизайн|стиль|тема)\s+[а-я0-9]+$/.test(t) || /^(сфера|пульс|галактика|неон|космос|плазма|радар|компас|планета)$/.test(t) || /^(включи|поставь|сделай|давай)\s+(сферу|пульс|галактику|неон|космос|плазму|радар|компас|планету)$/.test(t)) {
+    const nm = (t.match(/(сфер|шар|пульс|волн|галактик|космос|звезд|звёзд|неон|плазм|капл|жидк|радар|компас|тактич|планет|точк|3д)/) || [])[1];
     if (!nm && BACK_RE.test(t)) return [{ name: "change_look", args: { back: true } }];
     return [{ name: "change_look", args: nm ? { name: {
       \u0441\u0444\u0435\u0440: "\u0421\u0444\u0435\u0440\u0430",
@@ -2973,8 +3684,9 @@ function localCalls(text) {
       \u043F\u043B\u0430\u0437\u043C: "\u041F\u043B\u0430\u0437\u043C\u0430",
       \u043A\u0430\u043F\u043B: "\u041F\u043B\u0430\u0437\u043C\u0430",
       \u0436\u0438\u0434\u043A: "\u041F\u043B\u0430\u0437\u043C\u0430",
-      \u0440\u0430\u0434\u0430\u0440: "\u0420\u0430\u0434\u0430\u0440",
-      \u0442\u0430\u043A\u0442\u0438\u0447: "\u0420\u0430\u0434\u0430\u0440",
+      \u0440\u0430\u0434\u0430\u0440: "\u041A\u043E\u043C\u043F\u0430\u0441",
+      \u043A\u043E\u043C\u043F\u0430\u0441: "\u041A\u043E\u043C\u043F\u0430\u0441",
+      \u0442\u0430\u043A\u0442\u0438\u0447: "\u041A\u043E\u043C\u043F\u0430\u0441",
       \u043F\u043B\u0430\u043D\u0435\u0442: "\u041F\u043B\u0430\u043D\u0435\u0442\u0430",
       \u0442\u043E\u0447\u043A: "\u041F\u043B\u0430\u043D\u0435\u0442\u0430",
       "3\u0434": "\u041F\u043B\u0430\u043D\u0435\u0442\u0430"
@@ -3327,7 +4039,7 @@ function listenOffline() {
   APP.srStart(S.lang || "ru-RU", true);
 }
 const BACK_RE = /(верни|вернуть|вернём|верните|назад|обратно|предыдущ|прошл|прежн)/;
-const FAST = { open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1 };
+const FAST = { read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
   if (!t || t.split(/\s+/).length > 6) return null;
@@ -3339,6 +4051,13 @@ function fastCalls(text) {
   }
   if (c.length === 1 && c[0].name === "_confirm" && (c[0].args.yes || c[0].args.no)) return c;
   if (c.length === 1 && c[0].name === "_edit") return c;
+  if (c.length === 1 && c[0].name === "_msg") {
+    const p = pendingNow();
+    if (!p || p.step !== "confirm") return null;
+    const [act] = msgParseLocal(p, t);
+    return act === "send" || act === "cancel" ? c : null;
+  }
+  if (c.length === 1 && c[0].name === "send_message" && c[0].args._full) return c;
   return c.length && c.every((x) => FAST[x.name]) ? c : null;
 }
 async function runLocal(text) {
@@ -3412,6 +4131,49 @@ const TOOLS = [{ functionDeclarations: [
     name: "find_contact",
     description: "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C, \u0435\u0441\u0442\u044C \u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442, \u0438 \u043D\u0430\u0439\u0442\u0438 \u043F\u043E\u0445\u043E\u0436\u0438\u0435 (\xAB\u0435\u0441\u0442\u044C \u043B\u0438 \u0443 \u043C\u0435\u043D\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0412\u0430\u0441\u044F?\xBB, \xAB\u043A\u0430\u043A\u043E\u0439 \u043D\u043E\u043C\u0435\u0440 \u0443 \u0412\u0430\u0441\u0438?\xBB).",
     parameters: { type: "object", properties: { name: { type: "string", description: "\u0418\u043C\u044F \u0432 \u0438\u043C\u0435\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u043C \u043F\u0430\u0434\u0435\u0436\u0435" } }, required: ["name"] }
+  },
+  {
+    name: "send_message",
+    description: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 WhatsApp \u0438\u043B\u0438 Telegram: \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u0432\u0430\u0442\u0441\u0430\u043F\xBB, \xAB\u043D\u0430\u043F\u0438\u0448\u0438 \u0412\u0430\u0441\u0435 \u0432 \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C \u0447\u0442\u043E \u044F \u043E\u043F\u043E\u0437\u0434\u0430\u044E\xBB. \u041F\u0435\u0440\u0435\u0434\u0430\u0439 \u0442\u043E, \u0447\u0442\u043E \u0441\u043A\u0430\u0437\u0430\u043D\u043E (\u043A\u043E\u043C\u0443, \u0442\u0435\u043A\u0441\u0442); \u043D\u0435\u0434\u043E\u0441\u0442\u0430\u044E\u0449\u0435\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0441\u043F\u0440\u043E\u0441\u0438\u0442 \u0441\u0430\u043C\u043E.",
+    parameters: { type: "object", properties: {
+      app: { type: "string", enum: ["whatsapp", "telegram"] },
+      to: { type: "string", description: "\u041A\u043E\u043C\u0443 \u2014 \u0438\u043C\u044F \u0438\u0437 \u041A\u041E\u041D\u0422\u0410\u041A\u0422\u042B \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440" },
+      text: { type: "string", description: "\u0422\u0435\u043A\u0441\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E, \u0441 \u0437\u0430\u0433\u043B\u0430\u0432\u043D\u043E\u0439 \u0431\u0443\u043A\u0432\u044B \u0438 \u0437\u043D\u0430\u043A\u0430\u043C\u0438 \u043F\u0440\u0435\u043F\u0438\u043D\u0430\u043D\u0438\u044F" }
+    } }
+  },
+  {
+    name: "message_answer",
+    description: "\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u0432\u043E \u0432\u0440\u0435\u043C\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F (\u0441\u043C. \u0421\u0415\u0419\u0427\u0410\u0421). action: app \u2014 \u0432\u044B\u0431\u0440\u0430\u043B \u043C\u0435\u0441\u0441\u0435\u043D\u0434\u0436\u0435\u0440; to \u2014 \u043D\u0430\u0437\u0432\u0430\u043B / \u0438\u0437\u043C\u0435\u043D\u0438\u043B \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u044F; text \u2014 \u043F\u0440\u043E\u0434\u0438\u043A\u0442\u043E\u0432\u0430\u043B / \u0438\u0437\u043C\u0435\u043D\u0438\u043B \u0442\u0435\u043A\u0441\u0442; send \u2014 \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C\xBB, \xAB\u0434\u0430\xBB; cancel \u2014 \xAB\u043D\u0435 \u043D\u0430\u0434\u043E\xBB.",
+    parameters: { type: "object", properties: {
+      action: { type: "string", enum: ["app", "to", "text", "send", "cancel"] },
+      value: { type: "string", description: "\u0414\u043B\u044F app \u2014 whatsapp/telegram; \u0434\u043B\u044F to \u2014 \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440; \u0434\u043B\u044F text \u2014 \u043D\u043E\u0432\u044B\u0439 \u0442\u0435\u043A\u0441\u0442 \u0414\u041E\u0421\u041B\u041E\u0412\u041D\u041E \u0441 \u043F\u0443\u043D\u043A\u0442\u0443\u0430\u0446\u0438\u0435\u0439" }
+    }, required: ["action"] }
+  },
+  {
+    name: "read_messages",
+    description: "\u041F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C \u043D\u043E\u0432\u044B\u0435 \u0432\u0445\u043E\u0434\u044F\u0449\u0438\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F WhatsApp / Telegram: \xAB\u043A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB, \xAB\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0432 \u0432\u0430\u0442\u0441\u0430\u043F\u0435\xBB, \xAB\u0447\u0442\u043E \u043F\u0438\u0448\u0435\u0442 \u0412\u0430\u0441\u044F\xBB. \u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0443\u0434\u0430 \u043D\u0435 \u0441\u043A\u0430\u0437\u0430\u043D\u043E \u2014 app \u043D\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0439 (\u0441\u043F\u0440\u043E\u0441\u0438\u0442 \u0441\u0430\u043C\u043E); \xAB\u0432\u0435\u0437\u0434\u0435\xBB \u2192 all.",
+    parameters: { type: "object", properties: { app: { type: "string", enum: ["whatsapp", "telegram", "all"] }, from: { type: "string", description: "\u041E\u0442 \u043A\u043E\u0433\u043E \u2014 \u0435\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438" } } }
+  },
+  {
+    name: "inbox_answer",
+    description: "\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u043F\u0440\u0438 \u0447\u0442\u0435\u043D\u0438\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 (\u0441\u043C. \u0421\u0415\u0419\u0427\u0410\u0421). app \u2014 \u0432\u044B\u0431\u0440\u0430\u043B \u043E\u0442\u043A\u0443\u0434\u0430 (whatsapp/telegram/all); pick \u2014 \u0447\u044C\u0438 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0442\u044C (value: \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440 \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443); next \u2014 \u0434\u0430\u043B\u044C\u0448\u0435; repeat \u2014 \u043F\u043E\u0432\u0442\u043E\u0440\u0438; reply \u2014 \u043E\u0442\u0432\u0435\u0442\u0438\u0442\u044C (value: \u0442\u0435\u043A\u0441\u0442 \u043E\u0442\u0432\u0435\u0442\u0430, \u0435\u0441\u043B\u0438 \u043F\u0440\u043E\u0434\u0438\u043A\u0442\u043E\u0432\u0430\u043D \u0441\u0440\u0430\u0437\u0443); call \u2014 \u043F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C \u0435\u043C\u0443; stop \u2014 \u0445\u0432\u0430\u0442\u0438\u0442.",
+    parameters: { type: "object", properties: { action: { type: "string", enum: ["app", "pick", "next", "repeat", "reply", "call", "stop"] }, value: { type: "string" } }, required: ["action"] }
+  },
+  { name: "message_setup", description: "\xAB\u041D\u0430\u0441\u0442\u0440\u043E\u0439 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0443 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB \u2014 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0441\u043F\u0435\u0446\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u0438, \u0447\u0442\u043E\u0431\u044B \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0441\u043B\u0443\u0436\u0431\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438." },
+  {
+    name: "review",
+    description: "\u041E\u0431\u0437\u043E\u0440: \xAB\u043E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\xBB (kind=voice) \u2014 \u043F\u043E \u043E\u0447\u0435\u0440\u0435\u0434\u0438 \u043F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0433\u043E\u043B\u043E\u0441\u0430; \xAB\u043E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432 / \u0434\u0438\u0437\u0430\u0439\u043D\u043E\u0432\xBB (kind=look) \u2014 \u043F\u043E \u043E\u0447\u0435\u0440\u0435\u0434\u0438 \u043F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0432\u0438\u0434\u044B.",
+    parameters: { type: "object", properties: { kind: { type: "string", enum: ["voice", "look"] } }, required: ["kind"] }
+  },
+  {
+    name: "review_answer",
+    description: "\u041E\u0442\u0432\u0435\u0442 \u0432\u043E \u0432\u0440\u0435\u043C\u044F \u043E\u0431\u0437\u043E\u0440\u0430 \u0433\u043E\u043B\u043E\u0441\u043E\u0432 \u0438\u043B\u0438 \u0432\u0438\u0434\u043E\u0432: \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 (next), \u043D\u0430\u0437\u0430\u0434 (prev), \u043E\u0441\u0442\u0430\u0432\u044C \u044D\u0442\u043E\u0442 / \u0441\u0442\u043E\u043F / \u0434\u0430\u0432\u0430\u0439 \u044D\u0442\u043E\u0442 (keep), \u043E\u0442\u043C\u0435\u043D\u0430 \u2014 \u0432\u0435\u0440\u043D\u0438 \u043A\u0430\u043A \u0431\u044B\u043B\u043E (cancel).",
+    parameters: { type: "object", properties: { action: { type: "string", enum: ["next", "prev", "keep", "cancel"] } }, required: ["action"] }
+  },
+  {
+    name: "toggle_radio",
+    description: "\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0438\u043B\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C Wi-Fi (wifi), Bluetooth (bluetooth) \u0438\u043B\u0438 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 / \u043F\u0435\u0440\u0435\u0434\u0430\u0447\u0443 \u0434\u0430\u043D\u043D\u044B\u0445 (data): \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0431\u043B\u044E\u0442\u0443\u0437\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\xBB.",
+    parameters: { type: "object", properties: { what: { type: "string", enum: ["wifi", "bluetooth", "data"] }, on: { type: "boolean", description: "true \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C, false \u2014 \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C" } }, required: ["what", "on"] }
   },
   {
     name: "list_contacts",
@@ -3514,7 +4276,7 @@ const TOOLS = [{ functionDeclarations: [
     name: "change_look",
     description: "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u043D\u0435\u0448\u043D\u0438\u0439 \u0432\u0438\u0434 (\u0434\u0438\u0437\u0430\u0439\u043D) \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F: \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB, \xAB\u0432\u0438\u0434 \u043D\u0435\u043E\u043D\xBB, \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB (back).",
     parameters: { type: "object", properties: {
-      name: { type: "string", enum: ["\u0421\u0444\u0435\u0440\u0430", "\u041F\u0443\u043B\u044C\u0441", "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", "\u041D\u0435\u043E\u043D", "\u041F\u043B\u0430\u0437\u043C\u0430", "\u0420\u0430\u0434\u0430\u0440", "\u041F\u043B\u0430\u043D\u0435\u0442\u0430"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0432\u0438\u0434 (\u043A\u043E\u0441\u043C\u043E\u0441/\u0437\u0432\u0451\u0437\u0434\u044B = \u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430, \u0448\u0430\u0440 = \u0421\u0444\u0435\u0440\u0430, \u0432\u043E\u043B\u043D\u044B = \u041F\u0443\u043B\u044C\u0441, \u043A\u0430\u043F\u043B\u044F/\u0436\u0438\u0434\u043A\u043E\u0441\u0442\u044C = \u041F\u043B\u0430\u0437\u043C\u0430, \u0442\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439/\u043A\u0440\u0430\u0441\u043D\u044B\u0439 = \u0420\u0430\u0434\u0430\u0440, \u0442\u043E\u0447\u043A\u0438/3D = \u041F\u043B\u0430\u043D\u0435\u0442\u0430); \u0438\u043D\u0430\u0447\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439" },
+      name: { type: "string", enum: ["\u0421\u0444\u0435\u0440\u0430", "\u041F\u0443\u043B\u044C\u0441", "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", "\u041D\u0435\u043E\u043D", "\u041F\u043B\u0430\u0437\u043C\u0430", "\u041A\u043E\u043C\u043F\u0430\u0441", "\u041F\u043B\u0430\u043D\u0435\u0442\u0430"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0432\u0438\u0434 (\u043A\u043E\u0441\u043C\u043E\u0441/\u0437\u0432\u0451\u0437\u0434\u044B = \u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430, \u0448\u0430\u0440 = \u0421\u0444\u0435\u0440\u0430, \u0432\u043E\u043B\u043D\u044B = \u041F\u0443\u043B\u044C\u0441, \u043A\u0430\u043F\u043B\u044F/\u0436\u0438\u0434\u043A\u043E\u0441\u0442\u044C = \u041F\u043B\u0430\u0437\u043C\u0430, \u0440\u0430\u0434\u0430\u0440/\u043A\u0440\u0430\u0441\u043D\u044B\u0439/\u0442\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 = \u041A\u043E\u043C\u043F\u0430\u0441, \u0442\u043E\u0447\u043A\u0438/3D = \u041F\u043B\u0430\u043D\u0435\u0442\u0430); \u0438\u043D\u0430\u0447\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439" },
       back: { type: "boolean", description: "true \u2014 \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB, \xAB\u043D\u0430\u0437\u0430\u0434\xBB: \u043B\u0438\u0441\u0442\u0430\u0435\u043C \u0432 \u043E\u0431\u0440\u0430\u0442\u043D\u0443\u044E \u0441\u0442\u043E\u0440\u043E\u043D\u0443" }
     } }
   },
@@ -3554,6 +4316,7 @@ async function runTools(calls, heardText) {
     const a = c.args || {};
     try {
       if (contactTools(c, a, out, res)) continue;
+      if (reviewTools(c, a, out, res) || radioTools(c, a, out, res) || msgTools(c, a, out, res) || inboxTools(c, a, out, res)) continue;
       if (c.name === "open_settings") openSet = true;
       else if (c.name === "web_search") {
         if (a.said_naidi === false || heardText && !/найд/i.test(heardText)) searchRejected = true;
@@ -3880,6 +4643,9 @@ function systemPrompt() {
     "\u2014 \xAB\u0441\u043E\u0445\u0440\u0430\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 save_contact; \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 <\u0438\u043C\u044F>\xBB \u2192 call_contact; \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 \u043D\u0430 \u043D\u043E\u043C\u0435\u0440 \u2026\xBB \u2192 call_number; \xAB\u0435\u0441\u0442\u044C \u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u2026\xBB \u2192 find_contact; \xAB\u0443\u0434\u0430\u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 delete_contact; \u0435\u0441\u043B\u0438 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0438\u043C\u044F \u043D\u0435 \u043D\u0430\u0437\u0432\u0430\u043D \u2014 \u0432\u0441\u0451 \u0440\u0430\u0432\u043D\u043E \u0441\u0440\u0430\u0437\u0443 \u0432\u044B\u0437\u043E\u0432\u0438 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442 \u0441 \u043F\u0443\u0441\u0442\u044B\u043C \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435\u043C (\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0441\u0430\u043C\u043E \u043F\u0435\u0440\u0435\u0441\u043F\u0440\u043E\u0441\u0438\u0442);",
     "\u2014 \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438\xBB \u2192 open_settings; \xAB\u043D\u043E\u0432\u044B\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\xBB, \xAB\u0437\u0430\u0431\u0443\u0434\u044C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\xBB \u2192 new_dialog.",
     "\u2014 \xAB\u043E\u0442\u043A\u0440\u043E\u0439 / \u0437\u0430\u043F\u0443\u0441\u0442\u0438 <\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435>\xBB (YouTube, \u0442\u0435\u043B\u0435\u0444\u043E\u043D, \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C, \u0433\u0430\u043B\u0435\u0440\u0435\u044F, \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0447\u0430\u0441\u043E\u0432\u2026) \u2192 open_app \u0441 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u041F\u0420\u0418\u041B\u041E\u0416\u0415\u041D\u0418\u042F \u041D\u0410 \u0427\u0410\u0421\u0410\u0425;",
+    "\u2014 \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u0432\u0430\u0442\u0441\u0430\u043F / \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C\xBB \u2192 send_message (\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u2192 message_answer);",
+    "\u2014 \xAB\u043A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB, \xAB\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u0432\u0430\u0442\u0441\u0430\u043F\xBB \u2192 read_messages (\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u2192 inbox_answer);",
+    "\u2014 \xAB\u043E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\xBB, \xAB\u043E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432\xBB \u2192 review; \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439, \u0431\u043B\u044E\u0442\u0443\u0437, \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\xBB \u2192 toggle_radio (\u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 = \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435);",
     "\u2014 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\xBB, \xAB\u043A\u0430\u043A\u043E\u0439 \u0437\u0430\u0440\u044F\u0434\xBB, \xAB\u043A\u0430\u043A \u0434\u0435\u043B\u0430\xBB \u2192 device_status; \xAB\u0441\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB \u2192 list_contacts; \xAB\u0438\u0437\u043C\u0435\u043D\u0438 / \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u0443\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 edit_contact;",
     "\u2014 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB \u2192 change_look; \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB \u2192 change_look \u0441 back=true; \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u043C\u0443\u0436\u0441\u043A\u043E\u0439/\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice; \xAB\u0432\u0435\u0440\u043D\u0438 \u0433\u043E\u043B\u043E\u0441 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u043E\u0448\u043B\u044B\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice \u0441 back=true.",
     "\u0415\u0441\u043B\u0438 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E\u0442 \u043F\u0440\u043E \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440\u044B \u0438\u043B\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u043D\u0438\u0436\u0435: \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438 \u0412\u0421\u0415 \u043F\u0443\u043D\u043A\u0442\u044B \u043F\u043E \u043D\u043E\u043C\u0435\u0440\u0430\u043C (\u0438 \u0442\u0430\u0439\u043C\u0435\u0440\u044B, \u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F).",
@@ -4854,7 +5620,7 @@ async function ask(wavBytes, mime, opts) {
   const t0 = performance.now();
   let tText = 0, tSound = 0, geminiDone = false;
   livePrewarm();
-  if (mime === "audio/wav" && APP && voskReady() && !opts.image && (!pendingNow() || /^(confirmCall|edit)$/.test(pending.type))) {
+  if (mime === "audio/wav" && APP && voskReady() && !opts.image && (!pendingNow() || /^(confirmCall|edit|review|msg|inbox)$/.test(pending.type))) {
     voskText(wavBytes).then((v) => {
       if (geminiDone || ac.signal.aborted || job !== ac || !v.text) return;
       const fc = fastCalls(v.text);
@@ -5107,6 +5873,11 @@ function onTap() {
   } catch (e) {
   }
   if (state === "listening") return stopListening(true);
+  if ((state === "thinking" || state === "speaking") && pendingNow() && pending.type === "review") {
+    cancelAll();
+    setTimeout(() => seemsOffline() ? listenOffline() : startListening(), 120);
+    return;
+  }
   if (state === "thinking" || state === "speaking") return cancelAll();
   if (srBusy) {
     try {
