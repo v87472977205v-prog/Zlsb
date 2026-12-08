@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v49</span></h2>
+    <h2>Настройки <span class="ver">v51</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "49";
+const APP_VERSION = "51";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -2632,7 +2632,10 @@ const capFirst = (s) => {
 };
 function msgApps() {
   try {
-    return APP && APP.msgApps ? JSON.parse(APP.msgApps()) : {};
+    const o = APP && APP.msgApps ? JSON.parse(APP.msgApps()) : {}, r = {};
+    if (o.whatsapp) r.whatsapp = o.whatsapp;
+    if (o.telegram) r.telegram = o.telegram;
+    return r;
   } catch (e) {
     return {};
   }
@@ -2757,7 +2760,7 @@ function msgSend(p, out, res) {
   const pkg = msgApps()[p.app];
   if (!pkg) {
     setPending(null);
-    out.push(MSG_APP[p.app] + " \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.");
+    out.push("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 " + MSG_APP[p.app] + " \u2014 \u043D\u0438 \u043E\u0431\u044B\u0447\u043D\u044B\u0439, \u043D\u0438 \u043C\u043E\u0434.");
     return;
   }
   let ready = false;
@@ -2870,7 +2873,7 @@ function msgTools(c, a, out, res) {
     if (!p.app && ks.length === 1) p.app = ks[0];
     if (p.app && APP && APP.msgApps && !ap[p.app]) {
       setPending(null);
-      out.push(MSG_APP[p.app] + " \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.");
+      out.push("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 " + MSG_APP[p.app] + " \u2014 \u043D\u0438 \u043E\u0431\u044B\u0447\u043D\u044B\u0439, \u043D\u0438 \u043C\u043E\u0434.");
       return true;
     }
     if (APP && APP.msgApps && !ks.length) {
@@ -2984,7 +2987,7 @@ function inboxStart(a, out, res) {
     return;
   }
   if (app && app !== "all" && APP.msgApps && !ap[app]) {
-    out.push(MSG_APP[app] + " \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D.");
+    out.push("\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 " + MSG_APP[app] + " \u2014 \u043D\u0438 \u043E\u0431\u044B\u0447\u043D\u044B\u0439, \u043D\u0438 \u043C\u043E\u0434.");
     return;
   }
   let ready = false;
@@ -3166,6 +3169,69 @@ function inboxTools(c, a, out, res) {
     return true;
   }
   return false;
+}
+const STREAM_NAME = { music: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C", ring: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C \u0437\u0432\u043E\u043D\u043A\u0430", alarm: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0430", notify: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0439" };
+const pctWord = (n) => n + " " + plural(n, "\u043F\u0440\u043E\u0446\u0435\u043D\u0442", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u0430", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432");
+function levelTools(c, a, out, res) {
+  if (c.name !== "set_level") return false;
+  const br = a.what === "brightness", st = ["ring", "alarm", "notify"].includes(a.stream) ? a.stream : "music";
+  if (!APP || !(br ? APP.brightness : APP.volume)) {
+    out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    return true;
+  }
+  let cur = -1;
+  try {
+    cur = br ? APP.brightnessGet() : APP.volumeGet(st);
+  } catch (e) {
+  }
+  const nm = br ? "\u042F\u0440\u043A\u043E\u0441\u0442\u044C" : STREAM_NAME[st];
+  let v = null;
+  const n = Number(a.value);
+  if (a.change === "max") v = 100;
+  else if (a.change === "min") v = br ? 5 : 1;
+  else if (a.change === "mute") {
+    if (cur > 0) localStorage.setItem("gw_prev_vol_" + st, String(cur));
+    v = 0;
+  } else if (a.change === "unmute") v = +localStorage.getItem("gw_prev_vol_" + st) || 50;
+  else if (a.change === "up" || a.change === "down") {
+    const step = a.value > 0 ? a.unit === "percent" || a.value > 10 ? +a.value : a.value * 10 : br ? 20 : 10;
+    v = (cur < 0 ? 50 : cur) + (a.change === "up" ? step : -step);
+  } else if (a.value !== void 0 && a.value !== "" && isFinite(n)) v = a.unit === "percent" || n > 10 ? n : n * 10;
+  if (v === null) {
+    out.push(cur >= 0 ? nm + " " + pctWord(cur) + "." : "\u0421\u043A\u0430\u0436\u0438\u0442\u0435, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: " + nm.toLowerCase() + " \u0441\u0435\u043C\u044C.");
+    return true;
+  }
+  v = Math.max(br ? 1 : 0, Math.min(100, Math.round(v)));
+  if (br) {
+    let r = "perm";
+    try {
+      r = APP.brightness(v);
+    } catch (e) {
+    }
+    if (r === "perm") {
+      out.push("\u0427\u0442\u043E\u0431\u044B \u043C\u0435\u043D\u044F\u0442\u044C \u044F\u0440\u043A\u043E\u0441\u0442\u044C \u0432\u0441\u0435\u0445 \u0447\u0430\u0441\u043E\u0432, \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 Gemini \xAB\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0441\u0438\u0441\u0442\u0435\u043C\u043D\u044B\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A\xBB \u2014 \u044F \u043E\u0442\u043A\u0440\u044B\u043B \u044D\u0442\u043E\u0442 \u044D\u043A\u0440\u0430\u043D. \u041F\u043E\u0442\u043E\u043C \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437. \u041F\u043E\u043A\u0430 \u043F\u043E\u0441\u0442\u0430\u0432\u0438\u043B " + pctWord(v) + " \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F.");
+      return true;
+    }
+    out.push(nm + " " + pctWord(v) + ".");
+    return true;
+  }
+  let got = -1;
+  try {
+    got = APP.volume(st, v);
+  } catch (e) {
+  }
+  if (got < 0) {
+    out.push("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C.");
+    return true;
+  }
+  if (got === 0) {
+    res.quiet = true;
+    vibrate([60, 60, 60]);
+    setState("idle", "\u{1F507} " + (st === "music" ? "\u0411\u0435\u0437 \u0437\u0432\u0443\u043A\u0430" : nm + " 0"));
+    return true;
+  }
+  out.push(nm + " " + pctWord(got) + ".");
+  return true;
 }
 function contactTools(c, a, out, res) {
   if (c.name === "save_contact") {
@@ -3611,6 +3677,24 @@ function localCalls(text) {
     setPending(null);
     p = null;
   }
+  {
+    const isBr = /(яркост|ярче|темнее|потемн|поярче|затемн)/.test(t), isVol = !isBr && /(громкост|громче|тише|потише|погромче|звук)/.test(t) && !/(звуков[а-яё]* сигнал|звук будильника поставь)/.test(t);
+    if ((isBr || isVol) && t.split(" ").length <= 7) {
+      const st = /(звонк|рингтон|вызов)/.test(t) ? "ring" : /будильник/.test(t) ? "alarm" : /уведомлен/.test(t) ? "notify" : "music";
+      const nm = tj.match(/(\d+)\s*(%|процент)?/), args = { what: isBr ? "brightness" : "volume", stream: st };
+      if (nm) {
+        args.value = +nm[1];
+        if (nm[2]) args.unit = "percent";
+      }
+      if (/(максим|на всю|полную|до упора|самую яркую|самую громкую)/.test(t)) args.change = "max";
+      else if (/(миним|самую тусклую|самую тихую)/.test(t)) args.change = "min";
+      else if (isVol && /^(выключи|отключи|убери|выруби|без) ?(звук|громкост)|^без звука|^(сделай )?беззвуч/.test(t)) args.change = "mute";
+      else if (isVol && /^(включи|верни) (звук|громкост)/.test(t) && !nm) args.change = "unmute";
+      else if (/(ярче|поярче|громче|погромче|прибав|увелич|добав|выше|повыс)/.test(t)) args.change = "up";
+      else if (/(темнее|потемн|тише|потише|убав|уменьш|ниже|пониз|затемн)/.test(t)) args.change = "down";
+      if (args.change || nm || /^(какая|сколько|какой)/.test(t) || /^(яркость|громкость)$/.test(t)) return [{ name: "set_level", args }];
+    }
+  }
   if (!/^(?:отправ|напиш|пошли|послать|скинь|черкни)/.test(t) && (/(какие|есть|прочитай|прочти|почитай|покажи|зачитай|читай|проверь|нов[а-яё]+|непрочитан|пришл|пришло|что пишут|кто писал|кто пишет)/.test(t) && /(сообщени|смс|переписк|ватсап|вотсап|вацап|телеграм|телеге|whats|telegram)/.test(t) || /^(кто (мне )?(писал|пишет|написал)|что (мне )?(пишут|пишет|написал|прислал))/.test(t))) {
     const app = MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : /(везде|всех|все сообщения|отовсюду|оба)/.test(t) ? "all" : "";
     const fm = raw.match(/\sот\s+(.+?)(?:\s+(?:в|из|во)\s+\S+)?$/i) || raw.match(/^\s*что\s+(?:мне\s+)?(?:пишет|написал[аи]?|прислал[аи]?)\s+(.+?)(?:\s+(?:в|из|во)\s+\S+)?$/i);
@@ -4039,7 +4123,7 @@ function listenOffline() {
   APP.srStart(S.lang || "ru-RU", true);
 }
 const BACK_RE = /(верни|вернуть|вернём|верните|назад|обратно|предыдущ|прошл|прежн)/;
-const FAST = { read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
+const FAST = { set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
   if (!t || t.split(/\s+/).length > 6) return null;
@@ -4148,6 +4232,17 @@ const TOOLS = [{ functionDeclarations: [
       action: { type: "string", enum: ["app", "to", "text", "send", "cancel"] },
       value: { type: "string", description: "\u0414\u043B\u044F app \u2014 whatsapp/telegram; \u0434\u043B\u044F to \u2014 \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440; \u0434\u043B\u044F text \u2014 \u043D\u043E\u0432\u044B\u0439 \u0442\u0435\u043A\u0441\u0442 \u0414\u041E\u0421\u041B\u041E\u0412\u041D\u041E \u0441 \u043F\u0443\u043D\u043A\u0442\u0443\u0430\u0446\u0438\u0435\u0439" }
     }, required: ["action"] }
+  },
+  {
+    name: "set_level",
+    description: "\u042F\u0440\u043A\u043E\u0441\u0442\u044C \u044D\u043A\u0440\u0430\u043D\u0430 \u0438\u043B\u0438 \u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C. \u0427\u0418\u0421\u041B\u041E \u041E\u0422 0 \u0414\u041E 10 \u2014 \u042D\u0422\u041E \u0414\u0415\u0421\u042F\u0422\u041A\u0418 \u041F\u0420\u041E\u0426\u0415\u041D\u0422\u041E\u0412: \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 7\xBB \u2192 value 7 (\u0441\u0442\u0430\u043D\u0435\u0442 70%), \xAB\u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C 10\xBB \u2192 100%. \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 35 \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432\xBB \u2192 value 35, unit percent. \xAB\u0433\u0440\u043E\u043C\u0447\u0435/\u0442\u0438\u0448\u0435/\u044F\u0440\u0447\u0435/\u0442\u0435\u043C\u043D\u0435\u0435\xBB \u2192 change up/down; \xAB\u043D\u0430 \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C\xBB \u2192 max; \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\xBB \u2192 mute; \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\xBB \u2192 unmute; \xAB\u043A\u0430\u043A\u0430\u044F \u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C\xBB \u2014 \u0431\u0435\u0437 value.",
+    parameters: { type: "object", properties: {
+      what: { type: "string", enum: ["brightness", "volume"] },
+      stream: { type: "string", enum: ["music", "ring", "alarm", "notify"], description: "music \u2014 \u043E\u0431\u044B\u0447\u043D\u044B\u0439 \u0437\u0432\u0443\u043A (\u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E)" },
+      value: { type: "number" },
+      unit: { type: "string", enum: ["of10", "percent"] },
+      change: { type: "string", enum: ["set", "up", "down", "max", "min", "mute", "unmute"] }
+    }, required: ["what"] }
   },
   {
     name: "read_messages",
@@ -4316,7 +4411,7 @@ async function runTools(calls, heardText) {
     const a = c.args || {};
     try {
       if (contactTools(c, a, out, res)) continue;
-      if (reviewTools(c, a, out, res) || radioTools(c, a, out, res) || msgTools(c, a, out, res) || inboxTools(c, a, out, res)) continue;
+      if (reviewTools(c, a, out, res) || radioTools(c, a, out, res) || msgTools(c, a, out, res) || inboxTools(c, a, out, res) || levelTools(c, a, out, res)) continue;
       if (c.name === "open_settings") openSet = true;
       else if (c.name === "web_search") {
         if (a.said_naidi === false || heardText && !/найд/i.test(heardText)) searchRejected = true;
@@ -4645,6 +4740,7 @@ function systemPrompt() {
     "\u2014 \xAB\u043E\u0442\u043A\u0440\u043E\u0439 / \u0437\u0430\u043F\u0443\u0441\u0442\u0438 <\u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435>\xBB (YouTube, \u0442\u0435\u043B\u0435\u0444\u043E\u043D, \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C, \u0433\u0430\u043B\u0435\u0440\u0435\u044F, \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0447\u0430\u0441\u043E\u0432\u2026) \u2192 open_app \u0441 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430 \u041F\u0420\u0418\u041B\u041E\u0416\u0415\u041D\u0418\u042F \u041D\u0410 \u0427\u0410\u0421\u0410\u0425;",
     "\u2014 \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u0432\u0430\u0442\u0441\u0430\u043F / \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C\xBB \u2192 send_message (\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u2192 message_answer);",
     "\u2014 \xAB\u043A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB, \xAB\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u0432\u0430\u0442\u0441\u0430\u043F\xBB \u2192 read_messages (\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u2192 inbox_answer);",
+    "\u2014 \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 7\xBB, \xAB\u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C 5\xBB, \xAB\u0433\u0440\u043E\u043C\u0447\u0435\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\xBB \u2192 set_level (\u0447\u0438\u0441\u043B\u043E \u0434\u043E 10 \u2014 \u0434\u0435\u0441\u044F\u0442\u043A\u0438 \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432);",
     "\u2014 \xAB\u043E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\xBB, \xAB\u043E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432\xBB \u2192 review; \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439, \u0431\u043B\u044E\u0442\u0443\u0437, \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\xBB \u2192 toggle_radio (\u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 = \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435);",
     "\u2014 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\xBB, \xAB\u043A\u0430\u043A\u043E\u0439 \u0437\u0430\u0440\u044F\u0434\xBB, \xAB\u043A\u0430\u043A \u0434\u0435\u043B\u0430\xBB \u2192 device_status; \xAB\u0441\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB \u2192 list_contacts; \xAB\u0438\u0437\u043C\u0435\u043D\u0438 / \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u0443\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 edit_contact;",
     "\u2014 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB \u2192 change_look; \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB \u2192 change_look \u0441 back=true; \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u043C\u0443\u0436\u0441\u043A\u043E\u0439/\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice; \xAB\u0432\u0435\u0440\u043D\u0438 \u0433\u043E\u043B\u043E\u0441 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u043E\u0448\u043B\u044B\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice \u0441 back=true.",
