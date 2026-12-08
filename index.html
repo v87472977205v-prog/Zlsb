@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v44</span></h2>
+    <h2>Настройки <span class="ver">v45</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "44";
+const APP_VERSION = "45";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -3546,11 +3546,16 @@ const noThink = (() => {
     return {};
   }
 })();
-const HEDGE_MS = 900, MAX_PAR = 3;
+const HEDGE_MS = 2500, MAX_PAR = 2;
 function streamAnswer(audioB64, signal, onText, mime, onCall) {
-  const models = modelQueue();
+  const now0 = Date.now(), models = modelQueue().filter((m) => !(busyUntil[m] > now0));
   return new Promise((resolve, reject) => {
-    let winner = null, idx = 0, running = 0, lastErr = null, finished = false, timer = null;
+    let winner = null, idx = 0, running = 0, lastErr = null, finished = false, timer = null, fails = 0;
+    if (!models.length) {
+      const e = httpError(503, "\u0412\u0441\u0435 \u043C\u043E\u0434\u0435\u043B\u0438 Gemini \u0437\u0430\u043D\u044F\u0442\u044B");
+      e.busy = true;
+      return reject(e);
+    }
     const ctrls = [];
     const finish = (err) => {
       if (finished) return;
@@ -3580,11 +3585,22 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
       e.name = "AbortError";
       finish(e);
     });
+    setTimeout(() => {
+      if (!winner && !finished) {
+        const e = httpError(503, "Gemini \u0434\u043E\u043B\u0433\u043E \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442");
+        e.busy = true;
+        finish(e);
+      }
+    }, 6e3);
     const launch = () => {
       clearTimeout(timer);
       if (finished || winner) return;
       if (idx >= models.length) {
-        if (!running) finish(lastErr || new Error("Gemini \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B"));
+        if (!running) {
+          const e = lastErr || httpError(503, "Gemini \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B");
+          e.busy = true;
+          finish(e);
+        }
         return;
       }
       if (running >= MAX_PAR) {
@@ -3662,10 +3678,17 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
           return;
         }
         lastErr = e;
-        if (e.status === 503 || e.status === 500 || e.status === 504 || e.status === 429) busyUntil[m] = Date.now() + 18e4;
+        if (e.status === 429) {
+          const d = /retry in ([\d.]+)s|"retryDelay":\s*"(\d+)/i.exec(e.message || "");
+          busyUntil[m] = Date.now() + Math.min(60, d ? +(d[1] || d[2]) : 30) * 1e3;
+        } else if (e.status === 503 || e.status === 500 || e.status === 504) busyUntil[m] = Date.now() + 2e4;
         else if ((e.status === 404 || e.status === 400) && !/api key/i.test(e.message)) busyUntil[m] = Date.now() + 36e5;
         else return finish(e);
-        if (running === 0 && idx > 0 && idx < models.length) setState("thinking", "\u0414\u0443\u043C\u0430\u044E\u2026");
+        if (++fails >= 3 && !winner) {
+          const e2 = httpError(e.status || 503, e.message);
+          e2.busy = true;
+          return finish(e2);
+        }
         launch();
       });
       timer = setTimeout(launch, HEDGE_MS);
@@ -3922,6 +3945,159 @@ async function playLive(hd, signal, caption, clock, hasMore) {
     await sleep(40);
   }
   setLevel(0);
+}
+function liveAnswerPrompt() {
+  const now = /* @__PURE__ */ new Date();
+  const hist = dialog.turns.slice(-3).map((t) => "\u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C: " + (t.q || "(\u0433\u043E\u043B\u043E\u0441\u043E\u043C)") + "\n\u0422\u044B: " + t.a).join("\n");
+  return "\u0422\u044B \u2014 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A Gemini \u043D\u0430 \u0441\u043C\u0430\u0440\u0442-\u0447\u0430\u0441\u0430\u0445. \u041E\u0442\u0432\u0435\u0447\u0430\u0439 \u043F\u043E-\u0440\u0443\u0441\u0441\u043A\u0438, \u043A\u043E\u0440\u043E\u0442\u043A\u043E \u0438 \u043F\u043E \u0434\u0435\u043B\u0443 (1\u20133 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u044F), \u043F\u0440\u043E\u0441\u0442\u043E\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u043D\u043E\u0439 \u0440\u0435\u0447\u044C\u044E, \u0431\u0435\u0437 \u0441\u043F\u0438\u0441\u043A\u043E\u0432 \u0438 \u0440\u0430\u0437\u043C\u0435\u0442\u043A\u0438. \u0421\u0435\u0439\u0447\u0430\u0441 " + now.toLocaleString("ru-RU", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) + ". \u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 \u0421\u0435\u043C\u0435\u0439 (\u041A\u0430\u0437\u0430\u0445\u0441\u0442\u0430\u043D). \u0422\u044B \u043D\u0435 \u0443\u043C\u0435\u0435\u0448\u044C \u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438, \u0437\u0432\u043E\u043D\u0438\u0442\u044C \u0438 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u2014 \u0435\u0441\u043B\u0438 \u043E\u0431 \u044D\u0442\u043E\u043C \u043F\u0440\u043E\u0441\u044F\u0442, \u0441\u043A\u0430\u0436\u0438: \xAB\u041A\u043E\u043C\u0430\u043D\u0434\u044B \u0441\u0435\u0439\u0447\u0430\u0441 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443\xBB." + (hist ? "\n\u041D\u0435\u0434\u0430\u0432\u043D\u0438\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440:\n" + hist : "");
+}
+function liveAnswer(input, mime, signal, onIn) {
+  const hd = { chunks: [], done: false, err: null, got: 0, wake: null, inText: "", outText: "", cmd: false };
+  const kick = () => {
+    const w = hd.wake;
+    hd.wake = null;
+    w && w();
+  };
+  const fail = (e) => {
+    if (!hd.done) {
+      hd.err = e;
+      hd.done = true;
+      kick();
+    }
+  };
+  let ws;
+  try {
+    ws = new WebSocket(LIVE_URL + encodeURIComponent(S.apiKey));
+  } catch (e) {
+    fail(e);
+    return hd;
+  }
+  ws.binaryType = "arraybuffer";
+  const close = () => {
+    try {
+      ws.close();
+    } catch (e) {
+    }
+  };
+  const timer = setTimeout(() => {
+    fail(new Error("live timeout"));
+    close();
+  }, 9e3);
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    fail(new Error("abort"));
+    close();
+  });
+  ws.onopen = () => ws.send(JSON.stringify({ setup: {
+    model: LIVE_MODEL,
+    generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.voice } } } },
+    systemInstruction: { parts: [{ text: liveAnswerPrompt() }] },
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+    realtimeInputConfig: { automaticActivityDetection: { disabled: true } }
+  } }));
+  ws.onmessage = (ev) => {
+    let r;
+    try {
+      r = JSON.parse(typeof ev.data === "string" ? ev.data : new TextDecoder().decode(ev.data));
+    } catch (e) {
+      return;
+    }
+    if (r.setupComplete) {
+      if (mime === "text") ws.send(JSON.stringify({ realtimeInput: { text: String(input) } }));
+      else {
+        ws.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+        ws.send(JSON.stringify({ realtimeInput: { audio: { data: toB64(input.subarray(44)), mimeType: "audio/pcm;rate=16000" } } }));
+        ws.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+      }
+      return;
+    }
+    const sc = r.serverContent;
+    if (!sc) {
+      if (r.error) {
+        fail(new Error(r.error.message || "live error"));
+        close();
+      }
+      return;
+    }
+    if (sc.inputTranscription && sc.inputTranscription.text) hd.inText += sc.inputTranscription.text;
+    if (sc.outputTranscription && sc.outputTranscription.text) hd.outText += sc.outputTranscription.text;
+    const parts = sc.modelTurn && sc.modelTurn.parts || [];
+    if (!hd.got && parts.some((p) => p.inlineData) && onIn && onIn(hd.inText.trim())) {
+      hd.cmd = true;
+      clearTimeout(timer);
+      fail(new Error("cmd"));
+      close();
+      return;
+    }
+    parts.forEach((p) => {
+      if (p.inlineData && p.inlineData.data) {
+        hd.chunks.push(fromB64(p.inlineData.data));
+        hd.got++;
+        clearTimeout(timer);
+      }
+    });
+    if (sc.turnComplete) {
+      hd.done = true;
+      close();
+    }
+    kick();
+  };
+  ws.onerror = () => fail(new Error("live connect"));
+  ws.onclose = (ev) => {
+    clearTimeout(timer);
+    if (!hd.done) {
+      if (!hd.got) fail(new Error("live closed " + ev.code));
+      else {
+        hd.done = true;
+        kick();
+      }
+    }
+  };
+  return hd;
+}
+async function liveFallback(input, mime, ac) {
+  if (!window.WebSocket || navigator.onLine === false || mime !== "text" && mime !== "audio/wav" || imageNow) return false;
+  setState("thinking", "\u0414\u0443\u043C\u0430\u044E\u2026");
+  if (mime === "text") {
+    let c = [];
+    try {
+      c = localCalls(String(input));
+    } catch (e) {
+    }
+    if (c.length) {
+      if (job === ac) job = null;
+      await runLocal(String(input));
+      return true;
+    }
+  }
+  const hd = liveAnswer(input, mime, ac.signal, (t) => {
+    if (!t) return false;
+    try {
+      const c = localCalls(t);
+      return !!(c && c.length);
+    } catch (e) {
+      return false;
+    }
+  });
+  try {
+    await playLive(hd, ac.signal, "\u041E\u0442\u0432\u0435\u0447\u0430\u044E\u2026", { next: 0 }, () => false);
+  } catch (e) {
+    if (ac.signal.aborted) return true;
+    if (hd.cmd) {
+      if (job === ac) job = null;
+      lastQuestion = hd.inText.trim() + " (Live \u2192 \u043A\u043E\u043C\u0430\u043D\u0434\u0430)";
+      await runLocal(hd.inText.trim());
+      return true;
+    }
+    return false;
+  }
+  if (ac.signal.aborted) return true;
+  const q = hd.inText.trim() || (mime === "text" ? String(input) : "");
+  lastQuestion = (q || "(\u0433\u043E\u043B\u043E\u0441\u043E\u043C)") + " (\u043E\u0442\u0432\u0435\u0442\u0438\u043B Gemini Live)";
+  if (hd.outText) pushTurn(q, hd.outText.trim());
+  setState("idle", IDLE_TEXT());
+  return true;
 }
 async function liveBytes(text) {
   const hd = startLive(text, new AbortController().signal);
@@ -4387,6 +4563,22 @@ async function ask(wavBytes, mime, opts) {
         return speakSeq(["\u041D\u0435\u0442 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430."]).then(listenOffline);
       }
       return offlineSummary();
+    }
+    if (e.status === 429 || e.status >= 500 || e.busy) {
+      if (job === ac || !job) {
+        const ac2 = new AbortController();
+        job = ac2;
+        try {
+          if (await liveFallback(wavBytes, mime, ac2)) {
+            if (job === ac2) job = null;
+            return;
+          }
+        } catch (e2) {
+          console.warn(e2);
+        }
+        if (job === ac2) job = null;
+        else return;
+      } else return;
     }
     vibrate([80, 60, 80]);
     setState("error", humanError(e));
