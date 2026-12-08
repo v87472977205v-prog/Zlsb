@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v54</span></h2>
+    <h2>Настройки <span class="ver">v55</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "54";
+const APP_VERSION = "55";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -2638,6 +2638,7 @@ const capFirst = (s) => {
   s = String(s || "").trim();
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
+const capWords = (s) => String(s || "").trim().split(/\s+/).map(capFirst).join(" ");
 function msgApps() {
   try {
     const o = APP && APP.msgApps ? JSON.parse(APP.msgApps()) : {}, r = {};
@@ -2730,9 +2731,25 @@ function chatNames() {
     return {};
   }
 }
-function chatNameFor(p) {
+function chatKey(p) {
+  if (p.app === "telegram") {
+    const w = String(p.to.heard || p.to.name || "").trim().split(/\s+/).map(nameStem).filter(Boolean).join(" ");
+    return w ? "telegram:n:" + w : "";
+  }
   const d = digitsOf(p.to.number || "").slice(-10);
-  return d && chatNames()[p.app + ":" + d] || p.to.name;
+  return d ? p.app + ":" + d : "";
+}
+function chatNameFor(p) {
+  const k = chatKey(p);
+  return k && chatNames()[k] || p.to.name;
+}
+function chatRemember(p, v) {
+  const k = chatKey(p);
+  if (!k) return false;
+  const m = chatNames();
+  m[k] = v;
+  localStorage.setItem(TGN_KEY, JSON.stringify(m));
+  return true;
 }
 window.onMsgSent = async (ok, why, list) => {
   if (!msgJob) return;
@@ -2890,9 +2907,13 @@ function msgAnswer(p, action, value, out, res) {
       p.to = null;
       return msgNext(p, out, res);
     }
-    const r = msgResolve(value, p.app === "telegram");
     p.reply = null;
     p.chosen = "";
+    if (p.app === "telegram") {
+      p.to = { name: capWords(value), number: "", heard: value };
+      return msgNext(p, out, res);
+    }
+    const r = msgResolve(value);
     if (!r.c && p.app !== "whatsapp" && !/^\d+$/.test(value.replace(/\s/g, ""))) {
       p.to = { name: capFirst(value), number: "", heard: value };
       return msgNext(p, out, res);
@@ -2929,12 +2950,7 @@ function msgAnswer(p, action, value, out, res) {
       res.listen = true;
       return;
     }
-    const d = digitsOf(p.to.number || "").slice(-10);
-    if (d) {
-      const m = chatNames();
-      m[p.app + ":" + d] = v;
-      localStorage.setItem(TGN_KEY, JSON.stringify(m));
-    }
+    chatRemember(p, v);
     p.chosen = v;
     out.push("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E: " + v + ".");
     return msgSend(Object.assign(p, { step: "confirm" }), out, res);
@@ -2946,11 +2962,7 @@ function msgAnswer(p, action, value, out, res) {
       res.listen = true;
       return;
     }
-    const d = digitsOf(p.to.number || "").slice(-10), m = chatNames();
-    if (d) {
-      m[p.app + ":" + d] = capFirst(value);
-      localStorage.setItem(TGN_KEY, JSON.stringify(m));
-    }
+    const d = chatRemember(p, capFirst(value));
     p.chosen = capFirst(value);
     out.push((d ? "\u0417\u0430\u043F\u043E\u043C\u043D\u0438\u043B: " : "\u0418\u0449\u0443: ") + capFirst(value) + ". \u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E.");
     return msgSend(Object.assign(p, { step: "confirm" }), out, res);
@@ -3007,8 +3019,9 @@ function msgTools(c, a, out, res) {
       } catch (e) {
       }
     }
-    if (a.to) {
-      const r = msgResolve(a.to, p.app === "telegram");
+    if (a.to && p.app === "telegram") p.to = { name: capWords(a.to), number: "", heard: a.to };
+    else if (a.to) {
+      const r = msgResolve(a.to);
       if (r.c) p.to = { name: r.c.name, number: r.c.number, heard: a.to };
       else if (p.app !== "whatsapp") p.to = { name: capFirst(a.to), number: "", heard: a.to };
       else {
@@ -3837,13 +3850,17 @@ function localCalls(text) {
       const app = MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : "";
       let rest = raw.replace(/^\s*\S+\s*/, "").replace(/^(?:мне\s+)?(?:сообщени[а-яё]*|смс|sms|эсэмэс)\s*/i, "").replace(/^(?:в|во|через|по)\s+\S+\s*/i, (m0) => MSG_WA.test(normName(m0)) || MSG_TG.test(normName(m0)) ? "" : m0).trim();
       rest = rest.replace(new RegExp("(?:^|\\s)(?:\u0432|\u0432\u043E|\u0447\u0435\u0440\u0435\u0437|\u043F\u043E)\\s+(?:" + MSG_WA.source + "|" + MSG_TG.source + ")[\u0430-\u044F\u0451a-z]*", "i"), " ").replace(/\s+/g, " ").trim();
-      const sp = rest ? msgSplit(normName(rest).replace(/^(?:для|контакту)\s+/, ""), app === "telegram") : { to: null, text: "" };
+      if (app === "telegram" && rest) {
+        const w = rest.replace(/^(?:для|контакту)\s+/i, "").split(/\s+/), two = w.length === 2 || w.length > 2 && /(ову|еву|ину|ой|ому|ему|скому|цкому)$/i.test(w[1]);
+        const nm = w.slice(0, two ? 2 : 1).join(" "), tx = w.slice(two ? 2 : 1).join(" ").replace(/^(?:что|чтобы)\s+/i, "");
+        return [{ name: "send_message", args: { app, to: nm, text: tx, _full: !tx } }];
+      }
+      const sp = rest ? msgSplit(normName(rest).replace(/^(?:для|контакту)\s+/, "")) : { to: null, text: "" };
       let text2 = "";
       if (sp.to && sp.text) {
         const nw = rest.split(/\s+/);
         text2 = nw.slice(nw.length - sp.text.split(" ").length).join(" ");
       }
-      if (!sp.to && app === "telegram" && rest && rest.split(/\s+/).length <= 2) return [{ name: "send_message", args: { app, to: rest.replace(/^(?:для|контакту)\s+/i, ""), text: "", _full: true } }];
       return [{ name: "send_message", args: { app, to: sp.to ? sp.to.name : "", text: text2, _full: !rest || !!(sp.to && !sp.text) } }];
     }
   }
@@ -4409,7 +4426,7 @@ const TOOLS = [{ functionDeclarations: [
     description: "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 WhatsApp \u0438\u043B\u0438 Telegram: \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u0432\u0430\u0442\u0441\u0430\u043F\xBB, \xAB\u043D\u0430\u043F\u0438\u0448\u0438 \u0412\u0430\u0441\u0435 \u0432 \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C \u0447\u0442\u043E \u044F \u043E\u043F\u043E\u0437\u0434\u0430\u044E\xBB. \u041F\u0435\u0440\u0435\u0434\u0430\u0439 \u0442\u043E, \u0447\u0442\u043E \u0441\u043A\u0430\u0437\u0430\u043D\u043E (\u043A\u043E\u043C\u0443, \u0442\u0435\u043A\u0441\u0442); \u043D\u0435\u0434\u043E\u0441\u0442\u0430\u044E\u0449\u0435\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u0441\u043F\u0440\u043E\u0441\u0438\u0442 \u0441\u0430\u043C\u043E.",
     parameters: { type: "object", properties: {
       app: { type: "string", enum: ["whatsapp", "telegram"] },
-      to: { type: "string", description: "\u041A\u043E\u043C\u0443 \u2014 \u0438\u043C\u044F \u0438\u0437 \u041A\u041E\u041D\u0422\u0410\u041A\u0422\u042B \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440" },
+      to: { type: "string", description: "\u041A\u043E\u043C\u0443 \u2014 \u0438\u043C\u044F \u043A\u0430\u043A \u0441\u043A\u0430\u0437\u0430\u043D\u043E (\u0434\u043B\u044F Telegram \u2014 \u043A\u0430\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u043F\u043E\u0434\u043F\u0438\u0441\u0430\u043D \u0432 Telegram, \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043D\u0430\u044F \u043A\u043D\u0438\u0433\u0430 \u043D\u0435 \u043D\u0443\u0436\u043D\u0430); \u0434\u043B\u044F WhatsApp \u2014 \u0438\u043C\u044F \u0438\u0437 \u041A\u041E\u041D\u0422\u0410\u041A\u0422\u042B \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440" },
       text: { type: "string", description: "\u0422\u0435\u043A\u0441\u0442 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E, \u0441 \u0437\u0430\u0433\u043B\u0430\u0432\u043D\u043E\u0439 \u0431\u0443\u043A\u0432\u044B \u0438 \u0437\u043D\u0430\u043A\u0430\u043C\u0438 \u043F\u0440\u0435\u043F\u0438\u043D\u0430\u043D\u0438\u044F" }
     } }
   },
