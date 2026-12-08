@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v53</span></h2>
+    <h2>Настройки <span class="ver">v54</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "53";
+const APP_VERSION = "54";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -2436,6 +2436,7 @@ function contactsContext() {
     app: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B: WhatsApp \u0438\u043B\u0438 Telegram \u2192 message_answer(action: app).",
     to: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u2192 message_answer(action: to, value: \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440).",
     text: "\u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0414\u0418\u041A\u0422\u0423\u0415\u0422 \u0422\u0415\u041A\u0421\u0422 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u2014 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0439 \u043D\u0430 \u043D\u0435\u0433\u043E \u0438 \u043D\u0435 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0439 \u0435\u0433\u043E \u043A\u0430\u043A \u043A\u043E\u043C\u0430\u043D\u0434\u0443, \u0430 \u0432\u044B\u0437\u043E\u0432\u0438 message_answer(action: text, value: \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u044B\u0439 \u0442\u0435\u043A\u0441\u0442 \u0441 \u043F\u0443\u043D\u043A\u0442\u0443\u0430\u0446\u0438\u0435\u0439).",
+    pickchat: "\u0422\u044B \u043D\u0430\u0437\u0432\u0430\u043B \u043F\u043E\u0445\u043E\u0436\u0438\u0435 \u0447\u0430\u0442\u044B: " + (p.options || []).map((x, i) => i + 1 + ") " + x).join(", ") + " \u2192 message_answer(action: pickchat, value: \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0422\u041E\u0427\u041D\u041E \u0438\u0437 \u0441\u043F\u0438\u0441\u043A\u0430).",
     chatname: "\u0427\u0430\u0442 \u043D\u0435 \u043D\u0430\u0448\u0451\u043B\u0441\u044F; \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u043F\u043E\u0434\u043F\u0438\u0441\u0430\u043D \u0432 \u043C\u0435\u0441\u0441\u0435\u043D\u0434\u0436\u0435\u0440\u0435 \u2192 message_answer(action: chatname, value: \u0438\u043C\u044F).",
     confirm: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043B\u0438. \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u044C\xBB/\xAB\u0434\u0430\xBB \u2192 send; \xAB\u0438\u0437\u043C\u0435\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u043D\u0430 \u0412\u0430\u0441\u0438\u043B\u0438\u044F\xBB \u2192 to (value: \u0412\u0430\u0441\u0438\u043B\u0438\u0439); \xAB\u0438\u0437\u043C\u0435\u043D\u0438 \u0442\u0435\u043A\u0441\u0442 \u043D\u0430 \u2026\xBB \u2192 text (value: \u043D\u043E\u0432\u044B\u0439 \u0442\u0435\u043A\u0441\u0442; \u0435\u0441\u043B\u0438 \u0442\u0435\u043A\u0441\u0442\u0430 \u043D\u0435\u0442 \u2014 \u043F\u0443\u0441\u0442\u043E\u0439); \xAB\u043D\u0435 \u043D\u0430\u0434\u043E\xBB \u2192 cancel."
   }[p.step];
@@ -2654,7 +2655,7 @@ function intlNumber(n) {
   else if (!plus && d.length === 10) d = "7" + d;
   return d;
 }
-function msgResolve(q) {
+function msgResolve(q, strict) {
   q = String(q || "").trim().replace(/^(?:контакт[а-яё]*|для|на)\s+/i, "");
   if (!q) return { err: "empty" };
   const qd = digitsOf(spokenToDigits(q));
@@ -2667,15 +2668,15 @@ function msgResolve(q) {
   }
   loadSysContacts();
   const m = matchContacts(q);
-  if (m[0] && m[0].s <= 1.2) return { c: m[0].c };
+  if (m[0] && m[0].s <= (strict ? 0.3 : 1.2)) return { c: m[0].c };
   return { err: "none", q };
 }
-function msgSplit(rest) {
+function msgSplit(rest, strict) {
   const w = rest.split(/\s+/).filter(Boolean);
   for (const k of [2, 1]) {
     if (w.length < k) continue;
     const head = w.slice(0, k).join(" "), m = matchContacts(head);
-    if (m[0] && m[0].s <= 0.5) return { to: m[0].c, text: w.slice(k).join(" ") };
+    if (m[0] && m[0].s <= (strict ? 0.3 : 0.5)) return { to: m[0].c, text: w.slice(k).join(" ") };
   }
   return { to: null, text: "" };
 }
@@ -2733,14 +2734,20 @@ function chatNameFor(p) {
   const d = digitsOf(p.to.number || "").slice(-10);
   return d && chatNames()[p.app + ":" + d] || p.to.name;
 }
-window.onMsgSent = async (ok, why) => {
+window.onMsgSent = async (ok, why, list) => {
   if (!msgJob) return;
   msgJob = false;
   vibrate(ok ? [40, 40, 40] : [120]);
   if (ok) return speakSeq(["\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E."]);
+  if (why === "choose" && msgLastP && Array.isArray(list) && list.length) {
+    setPending(Object.assign(msgLastP, { step: "pickchat", options: list }));
+    await speakSeq(["\u0412 " + MSG_APP[msgLastP.app] + " \u043D\u0430\u0448\u0451\u043B \u043F\u043E\u0445\u043E\u0436\u0438\u0435: " + list.map((x, i) => i + 1 + " \u2014 " + x).join(", ") + ". \u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?"]);
+    if (pendingNow() && pending.step === "pickchat") startListening();
+    return;
+  }
   if (why === "nochat" && msgLastP) {
     setPending(Object.assign(msgLastP, { step: "chatname" }));
-    await speakSeq(["\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u0447\u0430\u0442 \xAB" + msgLast + "\xBB \u0432 " + MSG_APP[msgLastP.app] + ". \u041A\u0430\u043A \u043E\u043D \u0442\u0430\u043C \u043F\u043E\u0434\u043F\u0438\u0441\u0430\u043D?"]);
+    await speakSeq(["\u0412 " + MSG_APP[msgLastP.app] + " \u043D\u0435 \u043D\u0430\u0448\u0451\u043B \u043D\u0438\u043A\u043E\u0433\u043E \u043F\u043E\u0445\u043E\u0436\u0435\u0433\u043E \u043D\u0430 \xAB" + msgLast + "\xBB. \u041A\u0430\u043A \u043E\u043D \u0442\u0430\u043C \u043F\u043E\u0434\u043F\u0438\u0441\u0430\u043D?"]);
     if (pendingNow() && pending.step === "chatname") startListening();
     return;
   }
@@ -2757,6 +2764,28 @@ function msgAfterReply(p, out, res) {
   out.push("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E. " + inboxListSpeech(list, p.all).replace(/^Новые сообщения от/, "\u0415\u0449\u0451 \u0435\u0441\u0442\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F \u043E\u0442").replace(/^Новое/, "\u0415\u0449\u0451 \u0435\u0441\u0442\u044C"));
   res.listen = true;
 }
+function nameStem(w) {
+  w = String(w || "").trim().toLowerCase();
+  if (!w) return "";
+  let s = w.replace(/(ою|ею|ой|ей|ии|ию|ье|ью|ом|ем|ам|ям|у|ю|е|и|а|я|ы|й|ь|о)$/, "");
+  if (s.length < 2) s = w.slice(0, 3);
+  return s.slice(0, 5);
+}
+function msgTargets(p) {
+  const mapped = chatNameFor(p) !== p.to.name ? chatNameFor(p) : "", heard = String(p.to.heard || "").trim();
+  const names = [p.chosen, mapped, p.to.name, heard].filter(Boolean);
+  const qs = [];
+  if (p.chosen) qs.push(p.chosen);
+  if (mapped) qs.push(mapped);
+  const w1 = (heard || p.to.name).split(/\s+/), wb = String(p.to.name || "").split(/\s+/);
+  qs.push(nameStem(w1[0]));
+  if (wb[0] && nameStem(wb[0]) !== nameStem(w1[0])) qs.push(nameStem(wb[0]));
+  if (w1.length > 1) qs.push(nameStem(w1[w1.length - 1]));
+  if (wb.length > 1) qs.push(nameStem(wb[wb.length - 1]));
+  const d = digitsOf(p.to.number || "");
+  if (d.length >= 10) names.push(d);
+  return { names: [...new Set(names)].join("|"), queries: [...new Set(qs.filter(Boolean))].join("|") };
+}
 function msgSend(p, out, res) {
   if (p.reply) {
     let ok = false;
@@ -2769,7 +2798,11 @@ function msgSend(p, out, res) {
       return msgAfterReply(p, out, res);
     }
     const r2 = msgResolve(p.reply.chat);
-    if (r2.c && r2.c.number && digitsOf(r2.c.number).length >= 7) {
+    if (p.app === "telegram") {
+      p.chosen = p.reply.chat;
+      p.to = { name: p.reply.chat, number: r2.c ? r2.c.number : "" };
+      p.reply = null;
+    } else if (r2.c && r2.c.number && digitsOf(r2.c.number).length >= 7) {
       p.to = { name: r2.c.name, number: r2.c.number };
       p.reply = null;
     } else {
@@ -2804,12 +2837,17 @@ function msgSend(p, out, res) {
     out.push("\u0427\u0442\u043E\u0431\u044B \u044F \u0441\u0430\u043C \u043D\u0430\u0436\u0438\u043C\u0430\u043B \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C\xBB, \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0432 \u0441\u043F\u0435\u0446\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u044F\u0445 \u0441\u043B\u0443\u0436\u0431\u0443 \xABGemini \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB. \u042F \u043E\u0442\u043A\u0440\u044B\u043B \u044D\u0442\u043E\u0442 \u044D\u043A\u0440\u0430\u043D. \u041F\u043E\u0442\u043E\u043C \u0432\u0435\u0440\u043D\u0438\u0442\u0435\u0441\u044C \u0438 \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0442\u043F\u0440\u0430\u0432\u044C.");
     return;
   }
+  if (p.app === "whatsapp" && digitsOf(p.to.number || "").length < 7) {
+    setPending(null);
+    out.push("\u041D\u043E\u043C\u0435\u0440\u0430 " + p.to.name + " \u043D\u0435\u0442 \u0432 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430\u0445, \u0430 \u0434\u043B\u044F WhatsApp \u043D\u0443\u0436\u0435\u043D \u043D\u043E\u043C\u0435\u0440.");
+    return;
+  }
   setPending(null);
-  const cn = chatNameFor(p);
+  const cn = p.chosen || chatNameFor(p), tg = msgTargets(p);
   msgLastP = { type: "msg", app: p.app, to: p.to, text: p.text, asked: 1 };
   let r = "fail";
   try {
-    r = APP.sendMsg2 ? APP.sendMsg2(pkg, intlNumber(p.to.number || ""), cn, p.text, ready) : APP.sendMsg(pkg, intlNumber(p.to.number), p.text, ready);
+    r = APP.sendMsg3 ? APP.sendMsg3(pkg, intlNumber(p.to.number || ""), tg.names, tg.queries, p.text, ready) : APP.sendMsg2 ? APP.sendMsg2(pkg, intlNumber(p.to.number || ""), cn, p.text, ready) : APP.sendMsg(pkg, intlNumber(p.to.number), p.text, ready);
   } catch (e) {
   }
   msgLast = cn;
@@ -2852,7 +2890,13 @@ function msgAnswer(p, action, value, out, res) {
       p.to = null;
       return msgNext(p, out, res);
     }
-    const r = msgResolve(value);
+    const r = msgResolve(value, p.app === "telegram");
+    p.reply = null;
+    p.chosen = "";
+    if (!r.c && p.app !== "whatsapp" && !/^\d+$/.test(value.replace(/\s/g, ""))) {
+      p.to = { name: capFirst(value), number: "", heard: value };
+      return msgNext(p, out, res);
+    }
     if (!r.c) {
       p.to = null;
       setPending(Object.assign(p, { step: "to" }));
@@ -2860,8 +2904,7 @@ function msgAnswer(p, action, value, out, res) {
       res.listen = true;
       return;
     }
-    p.to = { name: r.c.name, number: r.c.number };
-    p.reply = null;
+    p.to = { name: r.c.name, number: r.c.number, heard: value };
     return msgNext(p, out, res);
   }
   if (action === "text") {
@@ -2873,6 +2916,29 @@ function msgAnswer(p, action, value, out, res) {
     return msgNext(p, out, res);
   }
   if (action === "send") return msgSend(p, out, res);
+  if (action === "pickchat") {
+    const opts = p.options || [];
+    let v = value;
+    if (v && !opts.includes(v)) {
+      const i = /^\d+$/.test(v) ? +v - 1 : inboxMatch(v, opts.map((x) => ({ chat: x })));
+      v = i >= 0 && i < opts.length ? opts[i] : "";
+    }
+    if (!v) {
+      setPending(p);
+      out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0438\u043C\u044F: " + opts.map((x, i) => i + 1 + " \u2014 " + x).join(", ") + ".");
+      res.listen = true;
+      return;
+    }
+    const d = digitsOf(p.to.number || "").slice(-10);
+    if (d) {
+      const m = chatNames();
+      m[p.app + ":" + d] = v;
+      localStorage.setItem(TGN_KEY, JSON.stringify(m));
+    }
+    p.chosen = v;
+    out.push("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E: " + v + ".");
+    return msgSend(Object.assign(p, { step: "confirm" }), out, res);
+  }
   if (action === "chatname") {
     if (!value) {
       setPending(p);
@@ -2884,8 +2950,9 @@ function msgAnswer(p, action, value, out, res) {
     if (d) {
       m[p.app + ":" + d] = capFirst(value);
       localStorage.setItem(TGN_KEY, JSON.stringify(m));
-    } else p.to = Object.assign({}, p.to, { name: capFirst(value) });
-    out.push("\u0417\u0430\u043F\u043E\u043C\u043D\u0438\u043B: " + capFirst(value) + ". \u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E.");
+    }
+    p.chosen = capFirst(value);
+    out.push((d ? "\u0417\u0430\u043F\u043E\u043C\u043D\u0438\u043B: " : "\u0418\u0449\u0443: ") + capFirst(value) + ". \u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E.");
     return msgSend(Object.assign(p, { step: "confirm" }), out, res);
   }
   setPending(p);
@@ -2895,6 +2962,10 @@ function msgAnswer(p, action, value, out, res) {
 function msgParseLocal(p, raw) {
   const t = normName(raw);
   if (/^(нет|не надо|отмена|отмени|не отправляй|стоп|хватит)/.test(t)) return ["cancel", ""];
+  if (p.step === "pickchat") {
+    const i = inboxMatch(raw, (p.options || []).map((x) => ({ chat: x })));
+    return i >= 0 ? ["pickchat", p.options[i]] : ["pickchat", ""];
+  }
   if (p.step === "chatname") return ["chatname", raw.replace(/^\s*(?:(?:он|она|там|в телеграме)\s+)?(?:(?:подписан|записан|сохран)[а-яё]*\s+)?(?:как\s+)?/i, "").trim()];
   if (p.step === "app") return ["app", MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : t];
   if (p.step === "to") return ["to", raw.replace(/^(?:отправь|кому|для|контакту)\s+/i, "")];
@@ -2937,8 +3008,9 @@ function msgTools(c, a, out, res) {
       }
     }
     if (a.to) {
-      const r = msgResolve(a.to);
-      if (r.c) p.to = { name: r.c.name, number: r.c.number };
+      const r = msgResolve(a.to, p.app === "telegram");
+      if (r.c) p.to = { name: r.c.name, number: r.c.number, heard: a.to };
+      else if (p.app !== "whatsapp") p.to = { name: capFirst(a.to), number: "", heard: a.to };
       else {
         setPending(Object.assign(p, { step: "to" }));
         out.push("\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u0430 " + a.to + " \u043D\u0435\u0442. \u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?");
@@ -3218,6 +3290,61 @@ function inboxTools(c, a, out, res) {
     return true;
   }
   return false;
+}
+let saverJob = false;
+window.onSaver = (ok, why) => {
+  if (!saverJob) return;
+  saverJob = false;
+  vibrate(ok ? [40, 40, 40] : [120]);
+  let st = null;
+  try {
+    st = APP.saverState();
+  } catch (e) {
+  }
+  speakSeq([ok ? st === false ? "\u0420\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D." : st ? "\u0420\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F \u0432\u043A\u043B\u044E\u0447\u0451\u043D." : "\u0413\u043E\u0442\u043E\u0432\u043E." : "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u044C \u2014 \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0431\u0430\u0442\u0430\u0440\u0435\u0438 \u0438 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0440\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F \u0432\u0440\u0443\u0447\u043D\u0443\u044E."]);
+};
+function saverTools(c, a, out, res) {
+  if (c.name !== "power_saver") return false;
+  const on = a.on !== false;
+  if (!APP || !APP.saver) {
+    out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    return true;
+  }
+  let st = null;
+  try {
+    st = APP.saverState();
+  } catch (e) {
+  }
+  if (st === on) {
+    out.push("\u0420\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F \u0443\u0436\u0435 " + (on ? "\u0432\u043A\u043B\u044E\u0447\u0451\u043D." : "\u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D."));
+    return true;
+  }
+  let ready = false;
+  try {
+    ready = APP.msgReady();
+  } catch (e) {
+  }
+  if (!ready) {
+    try {
+      APP.saver(on);
+    } catch (e) {
+    }
+    out.push("\u041E\u0442\u043A\u0440\u044B\u043B \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0431\u0430\u0442\u0430\u0440\u0435\u0438 \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u044C \u0440\u0435\u0436\u0438\u043C\u0430 \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F. \u0427\u0442\u043E\u0431\u044B \u044F \u0434\u0435\u043B\u0430\u043B \u044D\u0442\u043E \u0441\u0430\u043C, \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0432 \u0441\u043F\u0435\u0446\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u044F\u0445 \u0441\u043B\u0443\u0436\u0431\u0443 \xABGemini \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB.");
+    return true;
+  }
+  let r = "fail";
+  try {
+    r = APP.saver(on);
+  } catch (e) {
+  }
+  if (r === "auto") {
+    saverJob = true;
+    res.quiet = true;
+    setState("idle", on ? "\u{1F50B} \u042D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u0435\u2026" : "\u{1F50B} \u041E\u0431\u044B\u0447\u043D\u044B\u0439 \u0440\u0435\u0436\u0438\u043C\u2026");
+    return true;
+  }
+  out.push(r === "manual" ? "\u041E\u0442\u043A\u0440\u044B\u043B \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0431\u0430\u0442\u0430\u0440\u0435\u0438 \u2014 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u044C." : "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F \u043D\u0430 \u044D\u0442\u0438\u0445 \u0447\u0430\u0441\u0430\u0445.");
+  return true;
 }
 const STREAM_NAME = { music: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C", ring: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C \u0437\u0432\u043E\u043D\u043A\u0430", alarm: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0430", notify: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u0439" };
 const pctWord = (n) => n + " " + plural(n, "\u043F\u0440\u043E\u0446\u0435\u043D\u0442", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u0430", "\u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432");
@@ -3710,14 +3837,19 @@ function localCalls(text) {
       const app = MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : "";
       let rest = raw.replace(/^\s*\S+\s*/, "").replace(/^(?:мне\s+)?(?:сообщени[а-яё]*|смс|sms|эсэмэс)\s*/i, "").replace(/^(?:в|во|через|по)\s+\S+\s*/i, (m0) => MSG_WA.test(normName(m0)) || MSG_TG.test(normName(m0)) ? "" : m0).trim();
       rest = rest.replace(new RegExp("(?:^|\\s)(?:\u0432|\u0432\u043E|\u0447\u0435\u0440\u0435\u0437|\u043F\u043E)\\s+(?:" + MSG_WA.source + "|" + MSG_TG.source + ")[\u0430-\u044F\u0451a-z]*", "i"), " ").replace(/\s+/g, " ").trim();
-      const sp = rest ? msgSplit(normName(rest).replace(/^(?:для|контакту)\s+/, "")) : { to: null, text: "" };
+      const sp = rest ? msgSplit(normName(rest).replace(/^(?:для|контакту)\s+/, ""), app === "telegram") : { to: null, text: "" };
       let text2 = "";
       if (sp.to && sp.text) {
         const nw = rest.split(/\s+/);
         text2 = nw.slice(nw.length - sp.text.split(" ").length).join(" ");
       }
+      if (!sp.to && app === "telegram" && rest && rest.split(/\s+/).length <= 2) return [{ name: "send_message", args: { app, to: rest.replace(/^(?:для|контакту)\s+/i, ""), text: "", _full: true } }];
       return [{ name: "send_message", args: { app, to: sp.to ? sp.to.name : "", text: text2, _full: !rest || !!(sp.to && !sp.text) } }];
     }
+  }
+  if (p && p.type === "msg" && p.step === "to" && raw.trim().split(/\s+/).length >= 3 && !msgResolve(raw).c) {
+    setPending(null);
+    p = null;
   }
   if (p && p.type === "msg") return [{ name: "_msg", args: { text: raw } }];
   if (p && p.type === "inbox") {
@@ -3726,6 +3858,8 @@ function localCalls(text) {
     setPending(null);
     p = null;
   }
+  if (/(энергосбережени|энергосбер|экономи[яюи] (энергии|батареи|заряда)|режим экономии|экономный режим|сбережени[яе] энергии)/.test(t) && !/^(что|как|зачем|почему)/.test(t))
+    return [{ name: "power_saver", args: { on: !/(выключ|отключ|выруб|убер|деактив|останов|отмен)/.test(t) } }];
   {
     const isBr = /(яркост|ярче|темнее|потемн|поярче|затемн)/.test(t), isVol = !isBr && /(громкост|громче|тише|потише|погромче|звук)/.test(t) && !/(звуков[а-яё]* сигнал|звук будильника поставь)/.test(t);
     if ((isBr || isVol) && t.split(" ").length <= 7) {
@@ -4172,7 +4306,7 @@ function listenOffline() {
   APP.srStart(S.lang || "ru-RU", true);
 }
 const BACK_RE = /(верни|вернуть|вернём|верните|назад|обратно|предыдущ|прошл|прежн)/;
-const FAST = { set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
+const FAST = { power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
   if (!t || t.split(/\s+/).length > 6) return null;
@@ -4186,7 +4320,12 @@ function fastCalls(text) {
   if (c.length === 1 && c[0].name === "_edit") return c;
   if (c.length === 1 && c[0].name === "_msg") {
     const p = pendingNow();
-    if (!p || p.step !== "confirm") return null;
+    if (!p) return null;
+    if (p.step === "pickchat") {
+      const [a, v] = msgParseLocal(p, t);
+      return a === "cancel" || v ? c : null;
+    }
+    if (p.step !== "confirm") return null;
     const [act] = msgParseLocal(p, t);
     return act === "send" || act === "cancel" ? c : null;
   }
@@ -4278,9 +4417,14 @@ const TOOLS = [{ functionDeclarations: [
     name: "message_answer",
     description: "\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u0432\u043E \u0432\u0440\u0435\u043C\u044F \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F (\u0441\u043C. \u0421\u0415\u0419\u0427\u0410\u0421). action: app \u2014 \u0432\u044B\u0431\u0440\u0430\u043B \u043C\u0435\u0441\u0441\u0435\u043D\u0434\u0436\u0435\u0440; to \u2014 \u043D\u0430\u0437\u0432\u0430\u043B / \u0438\u0437\u043C\u0435\u043D\u0438\u043B \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u0435\u043B\u044F; text \u2014 \u043F\u0440\u043E\u0434\u0438\u043A\u0442\u043E\u0432\u0430\u043B / \u0438\u0437\u043C\u0435\u043D\u0438\u043B \u0442\u0435\u043A\u0441\u0442; send \u2014 \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C\xBB, \xAB\u0434\u0430\xBB; cancel \u2014 \xAB\u043D\u0435 \u043D\u0430\u0434\u043E\xBB.",
     parameters: { type: "object", properties: {
-      action: { type: "string", enum: ["app", "to", "text", "send", "cancel", "chatname"] },
+      action: { type: "string", enum: ["app", "to", "text", "send", "cancel", "chatname", "pickchat"] },
       value: { type: "string", description: "\u0414\u043B\u044F app \u2014 whatsapp/telegram; \u0434\u043B\u044F to \u2014 \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440; \u0434\u043B\u044F text \u2014 \u043D\u043E\u0432\u044B\u0439 \u0442\u0435\u043A\u0441\u0442 \u0414\u041E\u0421\u041B\u041E\u0412\u041D\u041E \u0441 \u043F\u0443\u043D\u043A\u0442\u0443\u0430\u0446\u0438\u0435\u0439" }
     }, required: ["action"] }
+  },
+  {
+    name: "power_saver",
+    description: "\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0438\u043B\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0440\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u044D\u043A\u043E\u043D\u043E\u043C\u0438\u044E \u0431\u0430\u0442\u0430\u0440\u0435\u0438\xBB.",
+    parameters: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] }
   },
   {
     name: "set_level",
@@ -4460,7 +4604,7 @@ async function runTools(calls, heardText) {
     const a = c.args || {};
     try {
       if (contactTools(c, a, out, res)) continue;
-      if (reviewTools(c, a, out, res) || radioTools(c, a, out, res) || msgTools(c, a, out, res) || inboxTools(c, a, out, res) || levelTools(c, a, out, res)) continue;
+      if (reviewTools(c, a, out, res) || radioTools(c, a, out, res) || msgTools(c, a, out, res) || inboxTools(c, a, out, res) || levelTools(c, a, out, res) || saverTools(c, a, out, res)) continue;
       if (c.name === "open_settings") openSet = true;
       else if (c.name === "web_search") {
         if (a.said_naidi === false || heardText && !/найд/i.test(heardText)) searchRejected = true;
@@ -4790,6 +4934,7 @@ function systemPrompt() {
     "\u2014 \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0432 \u0432\u0430\u0442\u0441\u0430\u043F / \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C\xBB \u2192 send_message (\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u2192 message_answer);",
     "\u2014 \xAB\u043A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB, \xAB\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u0432\u0430\u0442\u0441\u0430\u043F\xBB \u2192 read_messages (\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u2192 inbox_answer);",
     "\u2014 \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 7\xBB, \xAB\u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C 5\xBB, \xAB\u0433\u0440\u043E\u043C\u0447\u0435\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\xBB \u2192 set_level (\u0447\u0438\u0441\u043B\u043E \u0434\u043E 10 \u2014 \u0434\u0435\u0441\u044F\u0442\u043A\u0438 \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432);",
+    "\u2014 \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F\xBB \u2192 power_saver;",
     "\u2014 \xAB\u043E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\xBB, \xAB\u043E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432\xBB \u2192 review; \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439, \u0431\u043B\u044E\u0442\u0443\u0437, \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\xBB \u2192 toggle_radio (\u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 = \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435);",
     "\u2014 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\xBB, \xAB\u043A\u0430\u043A\u043E\u0439 \u0437\u0430\u0440\u044F\u0434\xBB, \xAB\u043A\u0430\u043A \u0434\u0435\u043B\u0430\xBB \u2192 device_status; \xAB\u0441\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB \u2192 list_contacts; \xAB\u0438\u0437\u043C\u0435\u043D\u0438 / \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u0443\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 edit_contact;",
     "\u2014 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB \u2192 change_look; \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB \u2192 change_look \u0441 back=true; \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u043C\u0443\u0436\u0441\u043A\u043E\u0439/\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice; \xAB\u0432\u0435\u0440\u043D\u0438 \u0433\u043E\u043B\u043E\u0441 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u043E\u0448\u043B\u044B\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice \u0441 back=true.",
