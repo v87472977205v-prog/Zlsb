@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v42</span></h2>
+    <h2>Настройки <span class="ver">v43</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "42";
+const APP_VERSION = "43";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -1074,6 +1074,7 @@ function srError(e) {
   }[e] || (e ? "\u041E\u0448\u0438\u0431\u043A\u0430 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u044F: " + e : "\u041D\u0435 \u0440\u0430\u0441\u0441\u043B\u044B\u0448\u0430\u043B, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435");
 }
 function listenNative() {
+  voskPrewarm();
   if (!APP.hasMic()) {
     APP.requestMic();
     setState("error", "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0441\u043D\u043E\u0432\u0430");
@@ -1194,8 +1195,15 @@ function listenSystem() {
   addEventListener("focus", back);
   inp.click();
 }
+const voskPrewarm = () => {
+  try {
+    if (APP && APP.voskWarm && voskReady()) APP.voskWarm();
+  } catch (e) {
+  }
+};
 async function startListening() {
   var _a;
+  voskPrewarm();
   if (!S.apiKey) {
     setState("error", "\u041D\u0435\u0442 API-\u043A\u043B\u044E\u0447\u0430");
     openSettings();
@@ -2530,11 +2538,11 @@ function localCalls(text) {
     if (/(включ|постав|запуст|продолж|играй|сыграй|вруби|открой|давай)/.test(t) || p && p.type === "musicSource") return [{ name: "music", args: { action: "play", source, make_default } }];
   }
   if (/камер/.test(t) && /(системн|анимац|выдвижн|настро)/.test(t)) return [{ name: "camera_setup", args: {} }];
-  if (/(смени|поменяй|измени|другой|следующий|переключи)[а-я]*\s+(вид|дизайн|оформлени|тем[уаы]|стиль|внешн)/.test(t) || /^(вид|дизайн)\s+(сфера|пульс|галактик|неон)/.test(t)) {
-    const nm = (t.match(/(сфер|пульс|галактик|неон)/) || [])[1];
-    return [{ name: "change_look", args: nm ? { name: { \u0441\u0444\u0435\u0440: "\u0421\u0444\u0435\u0440\u0430", \u043F\u0443\u043B\u044C\u0441: "\u041F\u0443\u043B\u044C\u0441", \u0433\u0430\u043B\u0430\u043A\u0442\u0438\u043A: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u043D\u0435\u043E\u043D: "\u041D\u0435\u043E\u043D" }[nm] } : {} }];
+  if (/(мени|меня|поменя|измени|другой|другую|следующ|переключи|сделай|включи|поставь)[а-я]*\s+(вид|дизайн|оформлени|тем[уаы]|стиль|внешн|вит)/.test(t) || /^(мини|смени|сменить)[ -]?ви[дт]/.test(t) || /^(вид|дизайн|стиль|тема)\s+[а-я]+$/.test(t) || /^(сфера|пульс|галактика|неон|космос)$/.test(t)) {
+    const nm = (t.match(/(сфер|шар|пульс|волн|галактик|космос|звезд|звёзд|неон)/) || [])[1];
+    return [{ name: "change_look", args: nm ? { name: { \u0441\u0444\u0435\u0440: "\u0421\u0444\u0435\u0440\u0430", \u0448\u0430\u0440: "\u0421\u0444\u0435\u0440\u0430", \u043F\u0443\u043B\u044C\u0441: "\u041F\u0443\u043B\u044C\u0441", \u0432\u043E\u043B\u043D: "\u041F\u0443\u043B\u044C\u0441", \u0433\u0430\u043B\u0430\u043A\u0442\u0438\u043A: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u043A\u043E\u0441\u043C\u043E\u0441: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u0437\u0432\u0435\u0437\u0434: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u0437\u0432\u0451\u0437\u0434: "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", \u043D\u0435\u043E\u043D: "\u041D\u0435\u043E\u043D" }[nm] } : {} }];
   }
-  if (/голос/.test(t) && /(смени|поменяй|измени|другой|сделай|поставь|хочу|включи)/.test(t) && !/(сообщени|запис)/.test(t))
+  if (/голос/.test(t) && /(мени|меня|поменя|измени|другой|сделай|поставь|хочу|включи|следующ)/.test(t) && !/(сообщени|запис)/.test(t))
     return [{ name: "change_voice", args: /женск/.test(t) ? { gender: "female" } : /мужск/.test(t) ? { gender: "male" } : {} }];
   const om = t.match(/^(?:открой|открыть|запусти|запустить|зайди в|включи)\s+(.+)$/);
   if (om && !/^настро[йе]к[иу]?$/.test(om[1]) && !/^камер/.test(om[1])) {
@@ -2876,6 +2884,18 @@ function listenOffline() {
   };
   APP.srStart(S.lang || "ru-RU", true);
 }
+const FAST = { open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1 };
+function fastCalls(text) {
+  const t = String(text || "").trim();
+  if (!t || t.split(/\s+/).length > 6) return null;
+  let c = [];
+  try {
+    c = localCalls(t);
+  } catch (e) {
+    return null;
+  }
+  return c.length && c.every((x) => FAST[x.name]) ? c : null;
+}
 async function runLocal(text) {
   const calls = localCalls(text);
   if (!calls.length) return speakSeq(["\u0411\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u044F \u043F\u043E\u043D\u0438\u043C\u0430\u044E \u043A\u043E\u043C\u0430\u043D\u0434\u044B: \u043F\u043E\u0437\u0432\u043E\u043D\u0438, \u0441\u043E\u0445\u0440\u0430\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442, \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A, \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 \u0438 \u0432\u043A\u043B\u044E\u0447\u0438 \u043C\u0443\u0437\u044B\u043A\u0443."]);
@@ -2904,6 +2924,10 @@ async function handleCalls(calls, text) {
   }
   if (r.openApp && !r.text) {
     startApp(r.openApp);
+    return;
+  }
+  if (r.quiet && !r.text) {
+    setState("idle", IDLE_TEXT());
     return;
   }
   await speakSeq([r.text || "\u0413\u043E\u0442\u043E\u0432\u043E."]);
@@ -3023,7 +3047,7 @@ const TOOLS = [{ functionDeclarations: [
   {
     name: "change_look",
     description: "\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0432\u043D\u0435\u0448\u043D\u0438\u0439 \u0432\u0438\u0434 (\u0434\u0438\u0437\u0430\u0439\u043D) \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F: \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB, \xAB\u0432\u0438\u0434 \u043D\u0435\u043E\u043D\xBB.",
-    parameters: { type: "object", properties: { name: { type: "string", enum: ["\u0421\u0444\u0435\u0440\u0430", "\u041F\u0443\u043B\u044C\u0441", "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", "\u041D\u0435\u043E\u043D"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0432\u0438\u0434; \u0438\u043D\u0430\u0447\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439" } } }
+    parameters: { type: "object", properties: { name: { type: "string", enum: ["\u0421\u0444\u0435\u0440\u0430", "\u041F\u0443\u043B\u044C\u0441", "\u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430", "\u041D\u0435\u043E\u043D"], description: "\u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B\u0438 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0439 \u0432\u0438\u0434 (\u043A\u043E\u0441\u043C\u043E\u0441/\u0437\u0432\u0451\u0437\u0434\u044B = \u0413\u0430\u043B\u0430\u043A\u0442\u0438\u043A\u0430, \u0448\u0430\u0440 = \u0421\u0444\u0435\u0440\u0430, \u0432\u043E\u043B\u043D\u044B = \u041F\u0443\u043B\u044C\u0441); \u0438\u043D\u0430\u0447\u0435 \u043D\u0435 \u0443\u043A\u0430\u0437\u044B\u0432\u0430\u0439 \u2014 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439" } } }
   },
   {
     name: "change_voice",
@@ -3172,7 +3196,8 @@ async function runTools(calls, heardText) {
       } else if (c.name === "change_look") {
         const i = a.name ? LOOKS.findIndex((l) => l.name.toLowerCase() === String(a.name).toLowerCase()) : -1;
         setLook(i >= 0 ? i : lookIdx + 1);
-        out.push("\u0412\u0438\u0434 \xAB" + LOOKS[lookIdx].name + "\xBB.");
+        res.quiet = true;
+        vibrate([30, 40, 30]);
       } else if (c.name === "change_voice") {
         const vl = voiceList();
         let pick = null;
@@ -3190,7 +3215,7 @@ async function runTools(calls, heardText) {
         } catch (e) {
         }
         setTimeout(() => syncVoices(true), 15e3);
-        out.push("\u0422\u0435\u043F\u0435\u0440\u044C \u044F \u0433\u043E\u0432\u043E\u0440\u044E \u0442\u0430\u043A. \u042D\u0442\u043E \u0433\u043E\u043B\u043E\u0441 " + pick.v + ", " + (pick.fem ? "\u0436\u0435\u043D\u0441\u043A\u0438\u0439" : "\u043C\u0443\u0436\u0441\u043A\u043E\u0439") + (pick.desc ? ", " + pick.desc : "") + ". \u041D\u0440\u0430\u0432\u0438\u0442\u0441\u044F? \u0415\u0441\u043B\u0438 \u043D\u0435\u0442, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441.");
+        out.push("\u0422\u0435\u043F\u0435\u0440\u044C \u044F \u0433\u043E\u0432\u043E\u0440\u044E \u0442\u0430\u043A. \u0413\u043E\u043B\u043E\u0441 " + pick.v + ".");
       } else if (c.name === "camera_setup") {
         if (!APP || !APP.cameraSetup) {
           out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
@@ -3262,7 +3287,7 @@ async function runTools(calls, heardText) {
       if (c.name === "get_weather") out.push("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0437\u043D\u0430\u0442\u044C \u043F\u043E\u0433\u043E\u0434\u0443, \u043D\u0435\u0442 \u0441\u0432\u044F\u0437\u0438 \u0441 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u043C.");
     }
   }
-  return { text: out.join(" "), openSet, search, searchRejected, call: res.call, listen: res.listen, camera: res.camera, music: res.music, after: res.after, openApp: res.openApp };
+  return { text: out.join(" "), openSet, search, searchRejected, call: res.call, listen: res.listen, camera: res.camera, music: res.music, after: res.after, openApp: res.openApp, quiet: res.quiet };
 }
 const HOME = { name: "\u0421\u0435\u043C\u0435\u0439", lat: 50.4206, lon: 80.2503, in: "\u0432 \u0421\u0435\u043C\u0435\u0435" };
 const WMO = {
@@ -4045,7 +4070,19 @@ async function ask(wavBytes, mime, opts) {
   const ac = new AbortController();
   job = ac;
   const t0 = performance.now();
-  let tText = 0, tSound = 0;
+  let tText = 0, tSound = 0, geminiDone = false;
+  if (mime === "audio/wav" && APP && voskReady() && !opts.image && !pending) {
+    voskText(wavBytes).then((v) => {
+      if (geminiDone || ac.signal.aborted || job !== ac || !v.text) return;
+      const fc = fastCalls(v.text);
+      if (!fc) return;
+      ac.abort();
+      job = null;
+      lastQuestion = v.text + " (\u0431\u044B\u0441\u0442\u0440\u043E)";
+      lastTiming = "\u0431\u044B\u0441\u0442\u0440\u0430\u044F \u043A\u043E\u043C\u0430\u043D\u0434\u0430 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u0437\u0430 " + ((performance.now() - t0) / 1e3).toFixed(1) + " \u0441";
+      handleCalls(fc, v.text);
+    });
+  }
   setState("thinking", "\u0414\u0443\u043C\u0430\u044E\u2026");
   let full = "", spokenUpTo = 0, firstPushed = false;
   const calls = [];
@@ -4070,6 +4107,7 @@ async function ask(wavBytes, mime, opts) {
         }
       }
     }, mime, (c) => calls.push(c));
+    geminiDone = true;
     if (ac.signal.aborted) return;
     const qm = full.match(/(?:ВОПРОС|QUESTION)\s*:\s*(.*)\s*$/i);
     if (calls.length) {
@@ -4116,6 +4154,13 @@ async function ask(wavBytes, mime, opts) {
         ac.abort();
         if (job === ac) job = null;
         startApp(r.openApp);
+        return;
+      }
+      if (r.quiet && !r.text) {
+        speaker.end();
+        ac.abort();
+        if (job === ac) job = null;
+        setState("idle", IDLE_TEXT());
         return;
       }
       if (r.call) {
