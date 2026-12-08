@@ -227,7 +227,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v38</span></h2>
+    <h2>Настройки <span class="ver">v39</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -423,7 +423,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "38";
+const APP_VERSION = "39";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -2124,12 +2124,7 @@ async function openCamera(question) {
     await sleep(500);
   }
   if (camStream) camStream.getVideoTracks().forEach((t) => {
-    t.onended = () => {
-      if (camStream) {
-        closeCamera();
-        setState("idle", IDLE_TEXT());
-      }
-    };
+    t.onended = () => cameraGone("\u043A\u0430\u043C\u0435\u0440\u0430 \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u043B\u0430\u0441\u044C");
   });
   if (!camStream) {
     camOwn(false);
@@ -2152,14 +2147,70 @@ async function openCamera(question) {
   $("cam").classList.add("open");
   vibrate(30);
   setState("idle", "\u{1F4F7} \u041A\u0430\u043C\u0435\u0440\u0430");
+  camWatchdog(v);
   clearTimeout(camTimer);
   camTimer = setTimeout(() => {
     closeCamera();
     setState("idle", IDLE_TEXT());
   }, 9e4);
 }
+let camWatchT = 0;
+function camWatchdog(v) {
+  clearInterval(camWatchT);
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 16;
+  const g = cv.getContext("2d");
+  const t0 = Date.now();
+  let lastT = -1, moved = false, stuckSince = 0, mutedSince = 0, darkSince = 0;
+  camWatchT = setInterval(() => {
+    if (!camStream) return clearInterval(camWatchT);
+    const now = Date.now(), tr = camStream.getVideoTracks()[0];
+    if (!tr || tr.readyState === "ended") return cameraGone("\u043A\u0430\u043C\u0435\u0440\u0430 \u043E\u0442\u043A\u043B\u044E\u0447\u0438\u043B\u0430\u0441\u044C");
+    if (now - t0 < 1500) {
+      lastT = v.currentTime;
+      return;
+    }
+    if (v.currentTime !== lastT) {
+      if (lastT >= 0) moved = true;
+      stuckSince = 0;
+    } else if (moved) {
+      if (!stuckSince) stuckSince = now;
+      else if (now - stuckSince > 1500) return cameraGone("\u043A\u0430\u0434\u0440\u044B \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0438\u0441\u044C");
+    }
+    lastT = v.currentTime;
+    if (tr.muted) {
+      if (!mutedSince) mutedSince = now;
+      else if (now - mutedSince > 1500) return cameraGone("\u043D\u0435\u0442 \u043A\u0430\u0434\u0440\u043E\u0432");
+    } else mutedSince = 0;
+    try {
+      g.drawImage(v, 0, 0, 16, 16);
+      const d = g.getImageData(0, 0, 16, 16).data;
+      let mx = 0, sum = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const y = (d[i] + d[i + 1] + d[i + 2]) / 3;
+        sum += y;
+        if (y > mx) mx = y;
+      }
+      if (v.videoWidth && mx < 14 && sum / 256 < 5) {
+        if (!darkSince) darkSince = now;
+        else if (now - darkSince > 2500) return cameraGone("\u0441\u043E\u0432\u0441\u0435\u043C \u0442\u0435\u043C\u043D\u043E");
+      } else darkSince = 0;
+    } catch (e) {
+    }
+  }, 400);
+}
+function cameraGone(why) {
+  if (!camStream && !$("cam").classList.contains("open")) return;
+  camClosedWhy = why;
+  closeCamera();
+  vibrate(30);
+  setState("idle", IDLE_TEXT());
+}
+let camClosedWhy = "";
+window.onCameraGone = () => cameraGone("\u043A\u0430\u043C\u0435\u0440\u0443 \u0437\u0430\u0434\u0432\u0438\u043D\u0443\u043B\u0438");
 function closeCamera() {
   clearTimeout(camTimer);
+  clearInterval(camWatchT);
   $("cam").classList.remove("open", "flash");
   const had = !!camStream;
   if (camStream) try {
@@ -3908,7 +3959,7 @@ $("sDiag").onclick = async () => {
     "\u0413\u043E\u043B\u043E\u0441 \u043E\u0442\u0432\u0435\u0442\u0430: " + (lastTtsInfo || "\u2014"),
     "\u041A\u0430\u043C\u0435\u0440\u0430: " + (lastCamError || "\u043E\u043A"),
     "\u041E\u0444\u043B\u0430\u0439\u043D-\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435: " + ({ ready: "\u0433\u043E\u0442\u043E\u0432\u043E", none: "\u043D\u0435 \u0441\u043A\u0430\u0447\u0430\u043D\u043E" }[voskState()] || voskState().replace(/^downloading:(\d+)/, "\u0441\u043A\u0430\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F $1%").replace(/^error:/, "\u043E\u0448\u0438\u0431\u043A\u0430: ") || "\u2014"),
-    "\u0412\u044B\u0434\u0432\u0438\u0436\u043D\u0430\u044F \u043A\u0430\u043C\u0435\u0440\u0430: " + (APP && APP.camWatchInfo ? APP.camWatchInfo() : "\u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438"),
+    "\u0412\u044B\u0434\u0432\u0438\u0436\u043D\u0430\u044F \u043A\u0430\u043C\u0435\u0440\u0430: " + (APP && APP.camWatchInfo ? APP.camWatchInfo() : "\u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438") + (camClosedWhy ? "; \u0437\u0430\u043A\u0440\u044B\u043B\u0430\u0441\u044C: " + camClosedWhy : ""),
     "\u0412\u0435\u0440\u0441\u0438\u044F: v" + APP_VERSION + (CONFIG.API_KEY ? ", \u043A\u043B\u044E\u0447 \u0432\u0441\u0442\u0440\u043E\u0435\u043D" : "") + (APP ? ", \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 " + APP.version() : ", \u0431\u0440\u0430\u0443\u0437\u0435\u0440"),
     "\u041F\u043E\u043F\u0440\u0430\u0432\u043A\u0430 \u0447\u0430\u0441\u0442\u043E\u0442\u044B: " + (S.rateOverride || "\u043D\u0435\u0442"),
     "\u0421\u043F\u043E\u0441\u043E\u0431: " + { browser: "\u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430", speech: "\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 Google", system: "\u0434\u0438\u043A\u0442\u043E\u0444\u043E\u043D" }[S.input || "browser"],
