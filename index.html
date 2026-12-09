@@ -270,7 +270,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v68</span></h2>
+    <h2>Настройки <span class="ver">v71</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -449,7 +449,7 @@ const CONFIG = {
   // показывать текст ответа на экране
   MAX_RECORD_SEC: 20,
   // макс. длина вопроса
-  SILENCE_MS: 1e3,
+  SILENCE_MS: 850,
   // пауза, после которой запись останавливается сама
   NO_SPEECH_MS: 8e3,
   // если голос не распознан — всё равно отправить
@@ -459,14 +459,14 @@ const CONFIG = {
   // через сколько минут тишины диалог начинается заново
 };
 const MODES = {
-  fast: { model: "gemini-3.5-flash-lite", think: "minimal" },
+  fast: { model: "gemini-3.1-flash-lite", think: "minimal" },
   balanced: { model: "gemini-3.8-flash", think: "low" },
   smart: { model: "gemini-4-hydrogen", think: "low" }
 };
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "68";
+const APP_VERSION = "71";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -1656,6 +1656,18 @@ function wavToPcm(bytes) {
 }
 function finishNative(L) {
   clearInterval(L.timer);
+  let liveP = null;
+  try {
+    if (APP.recLive && APP.recLive()) liveP = new Promise((res) => {
+      const tm = setTimeout(() => res(null), 12e3);
+      window.onLiveText = (t, e) => {
+        clearTimeout(tm);
+        window.onLiveText = null;
+        res({ text: t || "", err: e || "" });
+      };
+    });
+  } catch (e) {
+  }
   const b64 = APP.recStop();
   if (!b64) {
     setState("error", "\u041F\u0443\u0441\u0442\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C");
@@ -1679,6 +1691,7 @@ function finishNative(L) {
   }
   const wav = encodeWav(downsample(p, rate, 16e3), 16e3);
   lastRecording = { bytes: wav, mime: "audio/wav" };
+  if (liveP) voskCache = { wav, p: liveP.then((v) => v && !v.err ? v : voskTextRaw(wav)) };
   ask(wav, "audio/wav");
 }
 function fileMime(f) {
@@ -2833,6 +2846,8 @@ function contactsContext() {
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C \u043B\u0438 ${p.name ? "\u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0443 \xAB" + p.name + "\xBB" : "\u043D\u0430 \u043D\u043E\u043C\u0435\u0440"} (${p.number}). \u0415\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0441\u043E\u0433\u043B\u0430\u0441\u0435\u043D (\xAB\u0434\u0430\xBB, \xAB\u0437\u0432\u043E\u043D\u0438\xBB) \u2014 \u0432\u044B\u0437\u043E\u0432\u0438 call_number \u0441 \u043D\u043E\u043C\u0435\u0440\u043E\u043C ${p.number}. \u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0430\u0437\u0430\u043B\u0441\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \xAB\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0435 \u0437\u0432\u043E\u043D\u044E\xBB. \u0415\u0441\u043B\u0438 \u043D\u0430\u0437\u0432\u0430\u043B \u0434\u0440\u0443\u0433\u043E\u0435 \u0438\u043C\u044F \u2014 call_contact.`;
   if (p && p.type === "musicSource") hint = `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443 \u2014 \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 music(action: "play", source: "spotify" \u0438\u043B\u0438 "player").`;
+  if (p && p.type === "scen") hint = "\n\u0421\u0415\u0419\u0427\u0410\u0421: \u0441\u043E\u0437\u0434\u0430\u0451\u0442\u0441\u044F \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439" + (p.name ? " \xAB" + p.name + "\xBB" : "") + ". " + ({ name: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A \u0435\u0433\u043E \u043D\u0430\u0437\u0432\u0430\u0442\u044C.", steps: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A\u0438\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0432 \u043D\u0435\u0433\u043E \u0432\u0445\u043E\u0434\u044F\u0442.", confirm: "\u0422\u044B \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0448\u0430\u0433\u0438 \u0438 \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043B\u0438 (\xAB\u0434\u0430\xBB \u2014 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C, \xAB\u043D\u0435\u0442\xBB \u2014 \u043E\u0442\u043C\u0435\u043D\u0430, \xAB\u0435\u0449\u0451 \u2026\xBB \u2014 \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043A\u043E\u043C\u0430\u043D\u0434\u044B)." }[p.step] || "") + " \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u041D\u0415 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0439 \u043A\u0430\u043A \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u2014 \u0432\u044B\u0437\u043E\u0432\u0438 scenario_answer(text: \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E, \u0447\u0442\u043E \u0441\u043A\u0430\u0437\u0430\u043B \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C).";
+  if (p && p.type === "dlclean") hint = "\n\u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B. \xAB\u0434\u0430\xBB / \xAB\u043D\u0435\u0442\xBB \u2192 scenario_answer(text: \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E).";
   return "\u041A\u041E\u041D\u0422\u0410\u041A\u0422\u042B:\n" + list + hint;
 }
 if (!localStorage.getItem("gw_v46_voice")) {
@@ -6011,6 +6026,12 @@ function levelTools(c, a, out, res) {
     got = APP.volume(st, v);
   } catch (e) {
   }
+  got = got === "" || got === null || got === void 0 || !isFinite(+got) ? v : +got;
+  if (got === 0 && out.length) {
+    vibrate([60, 60, 60]);
+    out.push(st === "music" ? "\u0417\u0432\u0443\u043A \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D." : nm + " \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u0430.");
+    return true;
+  }
   if (got < 0) {
     out.push("\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C.");
     return true;
@@ -6462,6 +6483,7 @@ function multiSplit(raw) {
 function localCalls(text) {
   const one = () => localCalls1(text), tt = String(text || "").trim();
   if (pendingNow() || /^(отправ|напиш|пошли|послать|скинь|черкни|позвон|набер|звони|найди|запомни|сохрани|добавь|удали|напомни)/i.test(tt)) return one();
+  if (/^(?:создай |запомни |добавь |сделай |новый |запиши |настрой )?(?:сценари[йя]|когда (?:я )?(?:говорю|скажу|произношу))\s/i.test(tt)) return one();
   const segs = multiSplit(tt);
   if (segs.length < 2 || segs.length > 6) return one();
   const all = [];
@@ -6932,7 +6954,14 @@ function voskAuto(manual) {
   }
   return st;
 }
+var voskCache = null;
 function voskText(wav) {
+  if (voskCache && voskCache.wav === wav) return voskCache.p;
+  const p = voskTextRaw(wav);
+  voskCache = { wav, p };
+  return p;
+}
+function voskTextRaw(wav) {
   return new Promise((res) => {
     const tm = setTimeout(() => {
       window.onVoskText = null;
@@ -6991,17 +7020,28 @@ function listenOffline() {
   APP.srStart(S.lang || "ru-RU", true);
 }
 const BACK_RE = /(верни|вернуть|вернём|верните|назад|обратно|предыдущ|прошл|прежн)/;
-const FAST = { mode_switch: 1, good_morning: 1, _scen_run: 1, scenario: 1, change_color: 1, tg_login: 1, tg_logout: 1, permissions_setup: 1, msg_confirm: 1, tg_scan: 1, power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
+const FAST = { help_features: 1, set_timer: 1, set_alarm: 1, get_weather: 1, good_night: 1, downloads_clean: 1, chrome_clear: 1, _dl: 1, _scen: 1, mode_switch: 1, good_morning: 1, _scen_run: 1, scenario: 1, change_color: 1, tg_login: 1, tg_logout: 1, permissions_setup: 1, msg_confirm: 1, tg_scan: 1, power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
-  if (!t || t.split(/\s+/).length > (multiSplit(t).length > 1 ? 16 : 6)) return null;
+  if (!t) return null;
+  {
+    const p = pendingNow();
+    if (p && p.type === "scen") {
+      try {
+        return localCalls(t);
+      } catch (e) {
+        return null;
+      }
+    }
+  }
+  if (t.split(/\s+/).length > (multiSplit(t).length > 1 ? 16 : 6)) return null;
   let c = [];
   try {
     c = localCalls(t);
   } catch (e) {
     return null;
   }
-  if (c.some((x) => x.name === "scenario" && x.args.action === "save")) return null;
+  if (c.length === 1 && /^(_scen|_dl)$/.test(c[0].name)) return c;
   if (c.length === 1 && c[0].name === "_confirm" && (c[0].args.yes || c[0].args.no)) return c;
   if (c.length === 1 && c[0].name === "_edit") return c;
   if (c.length === 1 && c[0].name === "_msg") {
@@ -7065,10 +7105,27 @@ const TOOLS = [{ functionDeclarations: [
   },
   {
     name: "scenario",
-    description: "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F: save \u2014 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C (name \u2014 \u0441\u043B\u043E\u0432\u043E-\u043A\u043E\u043C\u0430\u043D\u0434\u0430, steps \u2014 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0447\u0435\u0440\u0435\u0437 \u0437\u0430\u043F\u044F\u0442\u0443\u044E, \u043A\u0430\u043A \u0441\u043A\u0430\u0437\u0430\u043D\u044B); run \u2014 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0439; delete \u2014 \u0443\u0434\u0430\u043B\u0438\u0442\u044C; list \u2014 \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438\u0442\u044C.",
-    parameters: { type: "object", properties: { action: { type: "string", enum: ["save", "run", "delete", "list"] }, name: { type: "string" }, steps: { type: "string" } }, required: ["action"] }
+    description: "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F: save \u2014 \u0441\u043E\u0437\u0434\u0430\u0442\u044C (name \u2014 \u0441\u043B\u043E\u0432\u043E-\u043A\u043E\u043C\u0430\u043D\u0434\u0430, steps \u2014 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0432 \u043F\u043E\u0432\u0435\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u043C \u043D\u0430\u043A\u043B\u043E\u043D\u0435\u043D\u0438\u0438); add \u2014 \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0432 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044E\u0449\u0438\u0439; run \u2014 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C; delete \u2014 \u0443\u0434\u0430\u043B\u0438\u0442\u044C; list \u2014 \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438\u0442\u044C.",
+    parameters: { type: "object", properties: { action: { type: "string", enum: ["save", "add", "run", "delete", "list"] }, name: { type: "string" }, steps: { type: "array", items: { type: "string" } } }, required: ["action"] }
   },
   { name: "good_morning", description: "\u0423\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u0441\u0432\u043E\u0434\u043A\u0430: \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0430, \u0437\u0430\u0440\u044F\u0434, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438 \u0438 \u043D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \xAB\u0434\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E\xBB, \xAB\u0443\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u0441\u0432\u043E\u0434\u043A\u0430\xBB." },
+  {
+    name: "help_features",
+    description: "\u0420\u0430\u0441\u0441\u043A\u0430\u0437\u0430\u0442\u044C \u043E \u0444\u0443\u043D\u043A\u0446\u0438\u044F\u0445 \u042D\u0445\u043E \u0433\u043E\u043B\u043E\u0441\u043E\u043C: \xAB\u043E\u0437\u0432\u0443\u0447\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438\xBB, \xAB\u0447\u0442\u043E \u0442\u044B \u0443\u043C\u0435\u0435\u0448\u044C\xBB \u2192 \u0431\u0435\u0437 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432 (\u0432\u0441\u0435, \u043E\u0442 \u043D\u043E\u0432\u044B\u0445 \u043A \u0441\u0442\u0430\u0440\u044B\u043C); \xAB\u0447\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E \u0432 \u042D\u0445\u043E\xBB \u2192 latest=true; \xAB\u043A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB \u2192 topic=\xAB\u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB; \xAB\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\xBB \u043F\u043E\u0441\u043B\u0435 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438 \u0441\u043F\u0438\u0441\u043A\u0430 \u2192 resume=true.",
+    parameters: { type: "object", properties: { topic: { type: "string" }, latest: { type: "boolean" }, resume: { type: "boolean" } } }
+  },
+  { name: "good_night", description: "\xAB\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438\xBB, \xAB\u0438\u0434\u0443 \u0441\u043F\u0430\u0442\u044C\xBB: \u043F\u0430\u0443\u0437\u0430 \u043C\u0443\u0437\u044B\u043A\u0438, \u0437\u0430\u043A\u0440\u044B\u0442\u044C \u0432\u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F (\u0438 \u042D\u0445\u043E), \u043F\u043E\u0433\u0430\u0441\u0438\u0442\u044C \u044D\u043A\u0440\u0430\u043D." },
+  {
+    name: "downloads_clean",
+    description: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B \u0438\u0437 \u043F\u0430\u043F\u043A\u0438 \xAB\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB (\u0441\u043F\u0440\u043E\u0441\u0438\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435). apk=true \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F (.apk).",
+    parameters: { type: "object", properties: { apk: { type: "boolean" } } }
+  },
+  { name: "chrome_clear", description: "\u041F\u043E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0438\u0441\u0442\u043E\u0440\u0438\u044E Chrome: \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B \u0438 \u0441\u0442\u0435\u0440\u0435\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 Chrome (\u0438\u0441\u0442\u043E\u0440\u0438\u044F, \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438, \u0432\u043A\u043B\u0430\u0434\u043A\u0438). \u0421\u043F\u0440\u043E\u0441\u0438\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435." },
+  {
+    name: "scenario_answer",
+    description: "\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u0432\u043E \u0432\u0440\u0435\u043C\u044F \u0441\u043E\u0437\u0434\u0430\u043D\u0438\u044F \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F \u0438\u043B\u0438 \u043D\u0430 \u0432\u043E\u043F\u0440\u043E\u0441 \xAB\u0443\u0434\u0430\u043B\u0438\u0442\u044C \u0444\u0430\u0439\u043B\u044B?\xBB (\u0441\u043C. \u0421\u0415\u0419\u0427\u0410\u0421). text \u2014 \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E.",
+    parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] }
+  },
   { name: "open_settings", description: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u044D\u043A\u0440\u0430\u043D \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F. \u0412\u044B\u0437\u044B\u0432\u0430\u0439 \u0432\u0441\u0435\u0433\u0434\u0430, \u043A\u043E\u0433\u0434\u0430 \u043F\u0440\u043E\u0441\u044F\u0442 \u043E\u0442\u043A\u0440\u044B\u0442\u044C/\u043F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u2014 \u0442\u044B \u044D\u0442\u043E \u0443\u043C\u0435\u0435\u0448\u044C." },
   {
     name: "web_search",
@@ -7668,7 +7725,8 @@ function systemPrompt() {
     "\u2014 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB \u2192 change_look; \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB \u2192 change_look \u0441 back=true; \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u043C\u0443\u0436\u0441\u043A\u043E\u0439/\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice; \xAB\u0432\u0435\u0440\u043D\u0438 \u0433\u043E\u043B\u043E\u0441 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u043E\u0448\u043B\u044B\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice \u0441 back=true.",
     "\u2014 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438\xBB, \xAB\u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E \u043D\u0430\u0436\u0430\u0442\u0438\u044E\xBB \u2192 mode_switch what=wake on=false; \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438\xBB, \xAB\u043E\u0442\u0437\u044B\u0432\u0430\u0439\u0441\u044F \u043D\u0430 \u042D\u0445\u043E\xBB \u2192 what=wake on=true;",
     "\u2014 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438/\u0432\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430\xBB, \xAB\u043D\u0435 \u0441\u043B\u0443\u0448\u0430\u0439 \u043F\u043E\u0441\u043B\u0435 \u043E\u0442\u0432\u0435\u0442\u0430\xBB \u2192 mode_switch what=convo; \xAB\u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB, \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A \u0440\u0443\u0441\u0441\u043A\u043E-\u043A\u0430\u0437\u0430\u0445\u0441\u043A\u0438\u0439 / \u0430\u043D\u0433\u043B\u043E-\u0440\u0443\u0441\u0441\u043A\u0438\u0439 / \u043A\u0438\u0442\u0430\u0439\u0441\u043A\u043E-\u0440\u0443\u0441\u0441\u043A\u0438\u0439\xBB, \xAB\u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A \u0441 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0433\u043E \u043D\u0430 \u0440\u0443\u0441\u0441\u043A\u0438\u0439\xBB \u2192 mode_switch what=translator on=true lang1, lang2 (\u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F \u044F\u0437\u044B\u043A\u043E\u0432);",
-    "\u2014 \xAB\u043A\u043E\u0433\u0434\u0430 \u0433\u043E\u0432\u043E\u0440\u044E \u201E\u043D\u043E\u0447\u044C\u201C \u2014 \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\u2026\xBB, \xAB\u0441\u043E\u0437\u0434\u0430\u0439 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u2026\xBB \u2192 scenario action=save (name \u2014 \u0441\u043B\u043E\u0432\u043E-\u043A\u043E\u043C\u0430\u043D\u0434\u0430, steps \u2014 \u0432\u0441\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0447\u0435\u0440\u0435\u0437 \u0437\u0430\u043F\u044F\u0442\u0443\u044E, \u043A\u0430\u043A \u0441\u043A\u0430\u0437\u0430\u043D\u044B); \xAB\u0443\u0434\u0430\u043B\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u2026\xBB \u2192 delete; \xAB\u043A\u0430\u043A\u0438\u0435 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438\xBB \u2192 list;" + scenPromptLine(),
+    '\u2014 \xAB\u043A\u043E\u0433\u0434\u0430 \u0433\u043E\u0432\u043E\u0440\u044E \u201E\u043D\u043E\u0447\u044C\u201C \u2014 \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\u2026\xBB, \xAB\u0441\u043E\u0437\u0434\u0430\u0439 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439\xBB \u2192 scenario action=save (name \u2014 \u0441\u043B\u043E\u0432\u043E-\u043A\u043E\u043C\u0430\u043D\u0434\u0430; steps \u2014 \u043C\u0430\u0441\u0441\u0438\u0432 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0445 \u043A\u043E\u043C\u0430\u043D\u0434 \u0432 \u043F\u043E\u0432\u0435\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u043C \u043D\u0430\u043A\u043B\u043E\u043D\u0435\u043D\u0438\u0438, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 ["\u044F\u0440\u043A\u043E\u0441\u0442\u044C 1", "\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A", "\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439", "\u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7:00"]; \u0435\u0441\u043B\u0438 \u0447\u0435\u0433\u043E-\u0442\u043E \u043D\u0435 \u0441\u043A\u0430\u0437\u0430\u043D\u043E \u2014 \u043D\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0439); \xAB\u0434\u043E\u0431\u0430\u0432\u044C \u0432 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u043D\u043E\u0447\u044C \u2026\xBB \u2192 action=add; \xAB\u0443\u0434\u0430\u043B\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u2026\xBB \u2192 delete; \xAB\u043A\u0430\u043A\u0438\u0435 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438\xBB \u2192 list;' + scenPromptLine(),
+    "\u2014 \xAB\u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438\xBB, \xAB\u0438\u0434\u0443 \u0441\u043F\u0430\u0442\u044C\xBB \u2192 good_night; \xAB\u0443\u0434\u0430\u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B\xBB, \xAB\u043F\u043E\u0447\u0438\u0441\u0442\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB \u2192 downloads_clean (apk=true \u2014 \u0435\u0441\u043B\u0438 \u043F\u0440\u043E \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F); \xAB\u043F\u043E\u0447\u0438\u0441\u0442\u0438 \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0445\u0440\u043E\u043C\u0430\xBB, \xAB\u043E\u0447\u0438\u0441\u0442\u0438 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\xBB \u2192 chrome_clear;",
     "\u2014 \xAB\u0434\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E\xBB, \xAB\u0443\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u0441\u0432\u043E\u0434\u043A\u0430\xBB \u2192 good_morning;",
     "\u0415\u0441\u043B\u0438 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E\u0442 \u043F\u0440\u043E \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440\u044B \u0438\u043B\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u043D\u0438\u0436\u0435: \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438 \u0412\u0421\u0415 \u043F\u0443\u043D\u043A\u0442\u044B \u043F\u043E \u043D\u043E\u043C\u0435\u0440\u0430\u043C (\u0438 \u0442\u0430\u0439\u043C\u0435\u0440\u044B, \u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F).",
     memContext(),
@@ -7773,10 +7831,10 @@ function buildBody(audioB64, withThinking, mime) {
   return body;
 }
 const ALL_MODELS = [
-  "gemini-3.5-flash-lite",
-  "gemini-flash-lite-latest",
-  "gemini-3.6-flash",
   "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
   "gemini-3.8-flash",
   "gemini-3.7-flash",
   "gemini-4-hydrogen",
@@ -7785,8 +7843,40 @@ const ALL_MODELS = [
 ];
 const busyUntil = {};
 let usedModel = "", goodModel = localStorage.getItem("gw_good_model") || "";
+const mStat = (() => {
+  try {
+    return JSON.parse(localStorage.getItem("gw_mstat") || "{}");
+  } catch (e) {
+    return {};
+  }
+})();
+const mSave = () => {
+  try {
+    localStorage.setItem("gw_mstat", JSON.stringify(mStat));
+  } catch (e) {
+  }
+};
+function statOk(m, ms) {
+  const x = mStat[m] || (mStat[m] = { t: 2500, f: 0 });
+  x.t = Math.round(x.t * 0.5 + ms * 0.5);
+  x.f = Math.max(0, x.f - 1);
+  x.at = Date.now();
+  mSave();
+}
+function statFail(m) {
+  const x = mStat[m] || (mStat[m] = { t: 2500, f: 0 });
+  x.f = Math.min(6, x.f + 1);
+  x.at = Date.now();
+  mSave();
+}
+function mScore(m) {
+  const x = mStat[m], base = ALL_MODELS.indexOf(m) * 150 + (m === S.model ? -300 : 0);
+  if (!x) return 2200 + base;
+  const fade = Math.max(0, 1 - (Date.now() - (x.at || 0)) / 36e5);
+  return x.t + x.f * 1800 * fade + base;
+}
 function modelQueue() {
-  const all = [...new Set([S.model, goodModel, ...ALL_MODELS].filter(Boolean))], now = Date.now();
+  const all = [...new Set([S.model, goodModel, ...ALL_MODELS].filter(Boolean))].sort((a, b) => mScore(a) - mScore(b)), now = Date.now();
   return all.filter((m) => !(busyUntil[m] > now)).concat(all.filter((m) => busyUntil[m] > now));
 }
 const noThink = (() => {
@@ -7796,7 +7886,7 @@ const noThink = (() => {
     return {};
   }
 })();
-const HEDGE_MS = 2500, MAX_PAR = 2;
+const HEDGE_MS = 1300, MAX_PAR = 3;
 function streamAnswer(audioB64, signal, onText, mime, onCall) {
   const now0 = Date.now(), models = modelQueue().filter((m) => !(busyUntil[m] > now0));
   return new Promise((resolve, reject) => {
@@ -7841,7 +7931,7 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
         e.busy = true;
         finish(e);
       }
-    }, 6e3);
+    }, 7500);
     const launch = () => {
       clearTimeout(timer);
       if (finished || winner) return;
@@ -7860,9 +7950,11 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
       const m = models[idx++], ac = new AbortController();
       ctrls.push(ac);
       running++;
+      const tm0 = performance.now();
       const claim = () => {
         if (!winner && !finished) {
           winner = ac;
+          statOk(m, performance.now() - tm0);
           clearTimeout(timer);
           ctrls.forEach((c) => {
             if (c !== ac) try {
@@ -7928,6 +8020,7 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
           return;
         }
         lastErr = e;
+        statFail(m);
         if (e.status === 429) {
           const d = /retry in ([\d.]+)s|"retryDelay":\s*"(\d+)/i.exec(e.message || "");
           busyUntil[m] = Date.now() + Math.min(60, d ? +(d[1] || d[2]) : 30) * 1e3;
@@ -7944,6 +8037,12 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
       timer = setTimeout(launch, HEDGE_MS);
     };
     launch();
+    if (models.length > 1) launch();
+    setTimeout(() => {
+      if (!winner && !finished) ctrls.forEach((c, i) => {
+        if (!c.signal.aborted && i < 2) statFail(models[i]);
+      });
+    }, 4e3);
   });
 }
 const LIVE_MODEL = "models/gemini-4-live";
@@ -8693,6 +8792,18 @@ function wakeIsOn() {
   }
 }
 var wakeWant = false;
+if (!localStorage.getItem("gw_v69_def")) {
+  localStorage.setItem("gw_v69_def", "1");
+  if (!S.model || /3\.5-flash-lite|flash-lite-latest/.test(S.model)) {
+    S.model = MODES.fast.model;
+    saveSettings();
+  }
+  try {
+    localStorage.removeItem("gw_good_model");
+    goodModel = "";
+  } catch (e) {
+  }
+}
 if (!localStorage.getItem("gw_v68_def")) {
   localStorage.setItem("gw_v68_def", "1");
   setTimeout(() => {
@@ -8791,7 +8902,11 @@ function scenPromptLine() {
   const l = scenAll();
   return l.length ? " \u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F: " + l.map((x) => "\xAB" + x.name + "\xBB").join(", ") + " \u2014 \u0435\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0433\u043E\u0432\u043E\u0440\u0438\u0442 \u043E\u0434\u043D\u043E \u0438\u0437 \u044D\u0442\u0438\u0445 \u0441\u043B\u043E\u0432 (\u0438\u043B\u0438 \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0437\u0430\u043F\u0443\u0441\u0442\u0438 <\u0441\u043B\u043E\u0432\u043E>\xBB) \u2192 scenario action=run name=<\u0441\u043B\u043E\u0432\u043E>." : "";
 }
+const SC_YES = /^(да|ага|угу|сохрани|сохраняй|давай|конечно|верно|правильно|все верно|ок|окей|хорошо|подтверждаю|отлично|супер|удали|удаляй|стирай|очисти|чисти)( да| конечно| сохрани| давай| удали| пожалуйста| верно)?$/;
+const SC_NO = /^(нет|не надо|не нужно|отмена|отмени|не сохраняй|не удаляй|забудь|стоп|хватит|не)( надо| нужно| спасибо| пожалуйста)?$/;
+const SCEN_CMD_W = /^(яркост|громкост|звук|тише|громче|вайфай|вай|wi|wifi|блютуз|bluetooth|интернет|будильник|разбуди|таймер|включи|выключи|отключи|выруби|поставь|сделай|открой|запусти|смени|поменяй|музык|напомни|погод|экран|убавь|прибавь|энергосбер|переводчик|доброе|спокойной|режим|убери|верни)/;
 function scenSteps(steps) {
+  if (Array.isArray(steps)) steps = steps.join(", ");
   const INF = { "\u0432\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C": "\u0432\u044B\u043A\u043B\u044E\u0447\u0438", "\u043E\u0442\u043A\u043B\u044E\u0447\u0438\u0442\u044C": "\u043E\u0442\u043A\u043B\u044E\u0447\u0438", "\u0432\u043A\u043B\u044E\u0447\u0438\u0442\u044C": "\u0432\u043A\u043B\u044E\u0447\u0438", "\u043F\u043E\u0441\u0442\u0430\u0432\u0438\u0442\u044C": "\u043F\u043E\u0441\u0442\u0430\u0432\u044C", "\u0441\u0434\u0435\u043B\u0430\u0442\u044C": "\u0441\u0434\u0435\u043B\u0430\u0439", "\u043E\u0442\u043A\u0440\u044B\u0442\u044C": "\u043E\u0442\u043A\u0440\u043E\u0439", "\u0443\u0431\u0440\u0430\u0442\u044C": "\u0443\u0431\u0435\u0440\u0438", "\u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C": "\u0437\u0430\u043F\u0443\u0441\u0442\u0438" };
   const fix = (sg) => {
     let x = String(sg).trim().replace(/[.!]+$/, "");
@@ -8799,26 +8914,36 @@ function scenSteps(steps) {
     const m = x.match(/^(.+?)\s+(выключи|отключи|включи|убери)$/i);
     return m ? m[2] + " " + m[1] : x;
   };
-  const segs = multiSplit(String(steps || "")).map(fix), calls = [], left = [];
+  const segs = multiSplit(String(steps || "")).map(fix), calls = [], ok = [], left = [];
   let verb = "";
-  for (const sg of segs) {
-    let c = null;
-    try {
-      c = localCalls1(sg);
-    } catch (e) {
-    }
-    if ((!c || !c.length) && verb) {
+  const keepP = pending;
+  pending = null;
+  try {
+    for (const sg of segs) {
+      if (!normName(sg) || /^(и|а|потом|затем|ещё|еще|также)$/.test(normName(sg))) continue;
+      let c = null, used = sg;
       try {
-        c = localCalls1(verb + " " + sg);
+        c = localCalls1(sg);
       } catch (e) {
       }
+      if ((!c || !c.length) && verb) {
+        used = verb + " " + sg;
+        try {
+          c = localCalls1(used);
+        } catch (e) {
+        }
+      }
+      if (c && c.length && c.every((x) => !/^(_say|_msg|_scen|_scen_run|_dl|scenario|_inbox|_confirm|_edit|_review)$/.test(x.name))) {
+        calls.push(...c);
+        ok.push(normName(used));
+      } else left.push(sg);
+      const fw = normName(sg).split(" ")[0];
+      if (MULTI_VERB.test(fw)) verb = fw;
     }
-    if (c && c.length && c.every((x) => x.name !== "_say" && x.name !== "_msg" && x.name !== "_scen_run" && x.name !== "scenario")) calls.push(...c);
-    else left.push(sg);
-    const fw = normName(sg).split(" ")[0];
-    if (MULTI_VERB.test(fw)) verb = fw;
+  } finally {
+    pending = keepP;
   }
-  return { calls, left };
+  return { calls, ok, left };
 }
 function scenExpand(calls, out) {
   if (!calls.some((c) => c.name === "_scen_run" || c.name === "scenario" && (c.args || {}).action === "run")) return calls;
@@ -8833,7 +8958,12 @@ function scenExpand(calls, out) {
       out.push("\u041D\u0435\u0442 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F \xAB" + ((c.args || {}).name || "") + "\xBB.");
       continue;
     }
-    const { calls: sub, left } = scenSteps(sc.steps);
+    let sub = sc.calls ? JSON.parse(JSON.stringify(sc.calls)) : null, left = [];
+    if (!sub) {
+      const r = scenSteps(sc.steps);
+      sub = r.calls;
+      left = r.left;
+    }
     vibrate([30, 40, 30, 40, 30]);
     out.push("\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \xAB" + sc.name + "\xBB.");
     if (left.length) out.push("\u041D\u0435 \u043F\u043E\u043D\u044F\u043B \u0448\u0430\u0433: " + left.join(", ") + ".");
@@ -8841,8 +8971,246 @@ function scenExpand(calls, out) {
   }
   return res;
 }
+function scenNameSplit(raw) {
+  const q = raw.match(/[«"„“']([^»"“”']{1,40})[»"“”']/);
+  if (q) return [normName(q[1]), raw.slice(raw.indexOf(q[0]) + q[0].length)];
+  const words = raw.trim().split(/\s+/);
+  let i = 0;
+  while (i < words.length && i < 3 && !SCEN_CMD_W.test(normName(words[i]))) i++;
+  if (i === 0) i = 1;
+  return [normName(words.slice(0, i).join(" ").replace(/[,.:;—–-]+$/, "")), words.slice(i).join(" ")];
+}
+function scenPropose(name, stepsText, out, res, baseCalls, baseOk) {
+  const r = scenSteps(stepsText || "");
+  const calls = (baseCalls || []).concat(r.calls), ok = (baseOk || []).concat(r.ok);
+  if (!calls.length) {
+    setPending({ type: "scen", step: "steps", name });
+    out.push((stepsText ? "\u041D\u0435 \u043F\u043E\u043D\u044F\u043B \u043A\u043E\u043C\u0430\u043D\u0434\u044B. " : "") + "\u0427\u0442\u043E \u0434\u0435\u043B\u0430\u0442\u044C \u043F\u043E \u043A\u043E\u043C\u0430\u043D\u0434\u0435 \xAB" + name + "\xBB? \u041F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438\u0442\u0435, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7.");
+    res.listen = true;
+    return;
+  }
+  setPending({ type: "scen", step: "confirm", name, calls, ok });
+  out.push("\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \xAB" + name + "\xBB: " + ok.map((x, i) => i + 1 + ") " + x).join(", ") + "." + (r.left.length ? " \u041D\u0435 \u043F\u043E\u043D\u044F\u043B: " + r.left.join(", ") + "." : "") + " \u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C? \u041C\u043E\u0436\u043D\u043E \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C: \xAB\u0435\u0449\u0451 \u2026\xBB.");
+  res.listen = true;
+}
+function scenStore(name, calls, ok) {
+  const k = scenKey(name), l = scenAll().filter((x) => x.k !== k);
+  l.push({ k, name: k, calls, steps: ok.join(", "), at: Date.now() });
+  scenSave(l);
+  vibrate([30, 40, 30]);
+}
+function scenAnswer(text, out, res) {
+  const p = pendingNow();
+  if (!p || p.type !== "scen") return false;
+  const t = normName(text);
+  if (SC_NO.test(t)) {
+    setPending(null);
+    out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E.");
+    return true;
+  }
+  if (p.step === "name") {
+    const nm = scenKey(t.replace(/^(?:назови|назовем|назовём|пусть будет|пусть называется|название|имя|назови его|давай)\s+/, "").replace(/^(?:его|сценарий)\s+/, ""));
+    if (!nm || nm.split(" ").length > 3) {
+      setPending(p);
+      out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u2014 \u043E\u0434\u043D\u043E-\u0434\u0432\u0430 \u0441\u043B\u043E\u0432\u0430, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u043D\u043E\u0447\u044C.");
+      res.listen = true;
+      return true;
+    }
+    setPending({ type: "scen", step: "steps", name: nm });
+    out.push("\u0427\u0442\u043E \u0434\u0435\u043B\u0430\u0442\u044C \u043F\u043E \u043A\u043E\u043C\u0430\u043D\u0434\u0435 \xAB" + nm + "\xBB? \u041F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7.");
+    res.listen = true;
+    return true;
+  }
+  if (p.step === "steps") {
+    scenPropose(p.name, text, out, res);
+    return true;
+  }
+  if (SC_YES.test(t)) {
+    scenStore(p.name, p.calls, p.ok);
+    setPending(null);
+    out.push("\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u043B. \u0422\u0435\u043F\u0435\u0440\u044C \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB" + p.name + "\xBB \u2014 \u0438 \u044F \u0432\u0441\u0451 \u0441\u0434\u0435\u043B\u0430\u044E.");
+    return true;
+  }
+  const add = String(text).match(/^\s*(?:ещё|еще|и ещё|и еще|добавь|допиши|плюс|также|а ещё|а еще)[\s,:]+(.+)$/i);
+  if (add) {
+    scenPropose(p.name, add[1], out, res, p.calls, p.ok);
+    return true;
+  }
+  scenPropose(p.name, text, out, res);
+  return true;
+}
+const mbOf = (b) => Math.round((b || 0) / 1048576);
+const filesWord = (n, b) => n + " " + plural(n, "\u0444\u0430\u0439\u043B", "\u0444\u0430\u0439\u043B\u0430", "\u0444\u0430\u0439\u043B\u043E\u0432") + (mbOf(b) ? ", " + mbOf(b) + " " + plural(mbOf(b), "\u043C\u0435\u0433\u0430\u0431\u0430\u0439\u0442", "\u043C\u0435\u0433\u0430\u0431\u0430\u0439\u0442\u0430", "\u043C\u0435\u0433\u0430\u0431\u0430\u0439\u0442") : "");
+function dlAsk(apk, chrome, out, res) {
+  if (!APP || !APP.dlInfo) {
+    out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    return;
+  }
+  let i = {};
+  try {
+    i = JSON.parse(APP.dlInfo(!!apk));
+  } catch (e) {
+  }
+  if (i.perm === "no") {
+    try {
+      APP.storageRequest();
+    } catch (e) {
+    }
+    out.push("\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u042D\u0445\u043E \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0444\u0430\u0439\u043B\u0430\u043C \u2014 \u0438 \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437.");
+    return;
+  }
+  if (!chrome && !i.n) {
+    out.push(apk ? "\u0421\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0445 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0439 \u043D\u0435\u0442." : "\u0421\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432 \u043D\u0435\u0442.");
+    return;
+  }
+  setPending({ type: "dlclean", apk: !!apk, chrome: !!chrome });
+  out.push(chrome ? i.n ? "\u0423\u0434\u0430\u043B\u044E \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B \u2014 " + filesWord(i.n, i.bytes) + " \u2014 \u0438 \u0441\u043E\u0442\u0440\u0443 \u0434\u0430\u043D\u043D\u044B\u0435 Chrome: \u0438\u0441\u0442\u043E\u0440\u0438\u044E, \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438, \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0438 \u0432\u0445\u043E\u0434\u044B \u043D\u0430 \u0441\u0430\u0439\u0442\u044B. \u0423\u0434\u0430\u043B\u0438\u0442\u044C?" : "\u0421\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432 \u043D\u0435\u0442. \u0421\u0442\u0435\u0440\u0435\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 Chrome: \u0438\u0441\u0442\u043E\u0440\u0438\u044E, \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438, \u0432\u043A\u043B\u0430\u0434\u043A\u0438 \u0438 \u0432\u0445\u043E\u0434\u044B \u043D\u0430 \u0441\u0430\u0439\u0442\u044B?" : "\u0412 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430\u0445 " + filesWord(i.n, i.bytes) + (apk ? " \u2014 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F" : "") + ". \u0423\u0434\u0430\u043B\u0438\u0442\u044C?");
+  res.listen = true;
+}
+function dlDo(p, out, res) {
+  let r = {};
+  try {
+    r = JSON.parse(APP.dlDelete(!!p.apk));
+  } catch (e) {
+  }
+  if (r.n) out.push("\u0423\u0434\u0430\u043B\u0438\u043B " + filesWord(r.n, r.bytes) + ".");
+  else if (!p.chrome) out.push("\u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0443\u0434\u0430\u043B\u0438\u043B\u043E\u0441\u044C.");
+  if (p.chrome) {
+    let a11y = false;
+    try {
+      a11y = APP.msgReady && APP.msgReady();
+    } catch (e) {
+    }
+    out.push(a11y ? "\u0422\u0435\u043F\u0435\u0440\u044C \u0441\u0442\u0438\u0440\u0430\u044E \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u2014 \u043F\u0430\u0440\u0443 \u0441\u0435\u043A\u0443\u043D\u0434 \u043D\u0435 \u0442\u0440\u043E\u0433\u0430\u0439\u0442\u0435 \u044D\u043A\u0440\u0430\u043D." : "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044E \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Chrome: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0425\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435\xBB, \u043F\u043E\u0442\u043E\u043C \xAB\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u043C\u0435\u0441\u0442\u043E\u043C\xBB \u0438\u043B\u0438 \xAB\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435\xBB.");
+    res.after = () => {
+      let c = "";
+      try {
+        c = APP.chromeClear();
+      } catch (e) {
+      }
+      if (c === "none") speakSeq(["Chrome \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u043D\u0435 \u043D\u0430\u0448\u0451\u043B."]);
+    };
+  }
+}
+window.onClicks = (ok, why) => setTimeout(() => speakSeq([ok ? "\u0413\u043E\u0442\u043E\u0432\u043E, \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0442\u0451\u0440\u0442\u044B." : "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u0442\u0435\u0440\u0435\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0430\u043C\u043E\u043C\u0443. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, Chrome, \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u2014 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C\xBB."]), 600);
+const HELP = [
+  { v: 71, k: /запуск|версия|микрофон|старт/, n: "\u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0437\u0430\u043F\u0443\u0441\u043A", t: "\u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0437\u0430\u043F\u0443\u0441\u043A. \u042D\u0445\u043E \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0441\u0440\u0430\u0437\u0443, \u0431\u0435\u0437 \u0437\u0435\u043B\u0451\u043D\u043E\u0433\u043E \u044D\u043A\u0440\u0430\u043D\u0430 \u0441 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D\u043E\u043C. \u041F\u0440\u0438 \u043F\u0435\u0440\u0432\u043E\u043C \u0437\u0430\u043F\u0443\u0441\u043A\u0435 \u0438 \u043F\u043E\u0441\u043B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u044F \u043D\u0430\u0437\u044B\u0432\u0430\u044E \u0441\u0432\u043E\u044E \u0432\u0435\u0440\u0441\u0438\u044E \u0433\u043E\u043B\u043E\u0441\u043E\u043C. \u0423\u0437\u043D\u0430\u0442\u044C \u0432\u0435\u0440\u0441\u0438\u044E \u0432 \u043B\u044E\u0431\u043E\u0439 \u043C\u043E\u043C\u0435\u043D\u0442: \xAB\u043A\u0430\u043A\u0430\u044F \u0443 \u0442\u0435\u0431\u044F \u0432\u0435\u0440\u0441\u0438\u044F\xBB." },
+  { v: 70, k: /функци|команд|умеешь|помощ|справк/, n: "\u0421\u043F\u0440\u0430\u0432\u043A\u0430", t: "\u0421\u043F\u0440\u0430\u0432\u043A\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043E\u0437\u0432\u0443\u0447\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438\xBB \u2014 \u044F \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u044E \u0432\u0441\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B, \u043D\u0430\u0447\u0438\u043D\u0430\u044F \u0441 \u043D\u043E\u0432\u044B\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u2014 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u044E\u0441\u044C, \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\xBB \u2014 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0443 \u0441 \u0442\u043E\u0433\u043E \u0436\u0435 \u043C\u0435\u0441\u0442\u0430. \xAB\u0427\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E\xBB \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438. \xAB\u041A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB \u2014 \u0440\u0430\u0441\u0441\u043A\u0430\u0436\u0443 \u043F\u0440\u043E \u043E\u0434\u043D\u0443 \u0444\u0443\u043D\u043A\u0446\u0438\u044E." },
+  { v: 69, k: /спокойн|ночи|спать|отбой|экран/, n: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438", t: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438\xBB \u0438\u043B\u0438 \xAB\u0438\u0434\u0443 \u0441\u043F\u0430\u0442\u044C\xBB. \u042F \u043F\u043E\u0441\u0442\u0430\u0432\u043B\u044E \u043C\u0443\u0437\u044B\u043A\u0443 \u043D\u0430 \u043F\u0430\u0443\u0437\u0443, \u0437\u0430\u043A\u0440\u043E\u044E \u0432\u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, \u043F\u043E\u0433\u0430\u0448\u0443 \u044D\u043A\u0440\u0430\u043D \u0438 \u0437\u0430\u043A\u0440\u043E\u044E\u0441\u044C \u0441\u0430\u043C\u0430. \u0412 \u043F\u0435\u0440\u0432\u044B\u0439 \u0440\u0430\u0437 \u043F\u043E\u043F\u0440\u043E\u0448\u0443 \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430\u0436\u0430\u0442\u044C \xAB\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u043C\u043D\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u043B\u0438 \u0433\u0430\u0441\u0438\u0442\u044C \u044D\u043A\u0440\u0430\u043D." },
+  { v: 69, k: /истори|хром|chrome|браузер|загруз|скачан|apk|почист|очист/, n: "\u041E\u0447\u0438\u0441\u0442\u043A\u0430 \u0437\u0430\u0433\u0440\u0443\u0437\u043E\u043A \u0438 Chrome", t: "\u041E\u0447\u0438\u0441\u0442\u043A\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043F\u043E\u0447\u0438\u0441\u0442\u0438 \u0438\u0441\u0442\u043E\u0440\u0438\u044E\xBB \u0438\u043B\u0438 \xAB\u043F\u043E\u0447\u0438\u0441\u0442\u0438 \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0445\u0440\u043E\u043C\u0430\xBB. \u042F \u0441\u043A\u0430\u0436\u0443, \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0445 \u0444\u0430\u0439\u043B\u043E\u0432, \u0438 \u0441\u043F\u0440\u043E\u0448\u0443 \xAB\u0423\u0434\u0430\u043B\u0438\u0442\u044C?\xBB. \u041F\u043E\u0441\u043B\u0435 \xAB\u0434\u0430\xBB \u0443\u0434\u0430\u043B\u044E \u0438\u0445 \u0438 \u0441\u043E\u0442\u0440\u0443 \u0434\u0430\u043D\u043D\u044B\u0435 Chrome: \u0438\u0441\u0442\u043E\u0440\u0438\u044E, \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438 \u0438 \u0432\u043A\u043B\u0430\u0434\u043A\u0438. \xAB\u0423\u0434\u0430\u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F\xBB \u2014 \u0443\u0434\u0430\u043B\u044E \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 APK. \xAB\u0423\u0434\u0430\u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B\xBB \u2014 \u0432\u0441\u0451 \u0438\u0437 \u043F\u0430\u043F\u043A\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043E\u043A." },
+  { v: 69, k: /сценари/, n: "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043F\u043E \u0448\u0430\u0433\u0430\u043C", t: "\u0421\u043E\u0437\u0434\u0430\u043D\u0438\u0435 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F \u043F\u043E \u0448\u0430\u0433\u0430\u043C. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043E\u0437\u0434\u0430\u0439 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439\xBB. \u042F \u0441\u043F\u0440\u043E\u0448\u0443 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u2014 \u0441\u043A\u0430\u0436\u0438\u0442\u0435, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440, \xAB\u043D\u043E\u0447\u044C\xBB. \u041F\u043E\u0442\u043E\u043C \u0441\u043F\u0440\u043E\u0448\u0443 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u2014 \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7\xBB. \u042F \u0437\u0430\u0447\u0438\u0442\u0430\u044E \u0448\u0430\u0433\u0438 \u0438 \u0441\u043F\u0440\u043E\u0448\u0443 \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C?\xBB. \u041E\u0442\u0432\u0435\u0442\u044C\u0442\u0435 \xAB\u0434\u0430\xBB, \xAB\u043D\u0435\u0442\xBB \u0438\u043B\u0438 \xAB\u0435\u0449\u0451 \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439\xBB, \u0447\u0442\u043E\u0431\u044B \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0448\u0430\u0433. \u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432 \u0433\u043E\u0442\u043E\u0432\u044B\u0439: \xAB\u0434\u043E\u0431\u0430\u0432\u044C \u0432 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u043D\u043E\u0447\u044C \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0431\u043B\u044E\u0442\u0443\u0437\xBB." },
+  { v: 69, k: /быстр|скорост|перегруз|ошибк|сервер/, n: "\u0411\u044B\u0441\u0442\u0440\u044B\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B", t: "\u0411\u044B\u0441\u0442\u0440\u044B\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B. \u041F\u0440\u043E\u0441\u0442\u044B\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u2014 \u044F\u0440\u043A\u043E\u0441\u0442\u044C, \u0437\u0432\u0443\u043A, \u0432\u0430\u0439\u0444\u0430\u0439, \u0442\u0430\u0439\u043C\u0435\u0440, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A, \u043F\u043E\u0433\u043E\u0434\u0430 \u2014 \u044F \u043F\u043E\u043D\u0438\u043C\u0430\u044E \u043F\u0440\u044F\u043C\u043E \u043D\u0430 \u0447\u0430\u0441\u0430\u0445, \u043F\u043E\u043A\u0430 \u0432\u044B \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435, \u0438 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u044E \u0441\u0440\u0430\u0437\u0443. \u0415\u0441\u043B\u0438 Gemini \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0436\u0435\u043D, \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0432\u0441\u0451 \u0440\u0430\u0432\u043D\u043E \u0432\u044B\u043F\u043E\u043B\u043D\u044E \u043D\u0430 \u0447\u0430\u0441\u0430\u0445, \u0430 \u043F\u043E\u0442\u043E\u043C \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u044E \u0435\u0449\u0451 \u0440\u0430\u0437 \u0441\u0430\u043C\u0430." },
+  { v: 68, k: /перевод|язык|английск|казахск|китайск/, n: "\u041F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A", t: "\u041F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A \u0430\u043D\u0433\u043B\u043E-\u0440\u0443\u0441\u0441\u043A\u0438\u0439\xBB, \xAB\u0440\u0443\u0441\u0441\u043A\u043E-\u043A\u0430\u0437\u0430\u0445\u0441\u043A\u0438\u0439\xBB \u0438\u043B\u0438 \xAB\u043A\u0438\u0442\u0430\u0439\u0441\u043A\u043E-\u0440\u0443\u0441\u0441\u043A\u0438\u0439\xBB \u2014 \u043F\u043E\u0434\u043E\u0439\u0434\u0451\u0442 \u043B\u044E\u0431\u0430\u044F \u043F\u0430\u0440\u0430 \u044F\u0437\u044B\u043A\u043E\u0432. \u0413\u043E\u0432\u043E\u0440\u0438\u0442\u0435 \u043D\u0430 \u043B\u044E\u0431\u043E\u043C \u0438\u0437 \u0434\u0432\u0443\u0445 \u044F\u0437\u044B\u043A\u043E\u0432 \u2014 \u044F \u043F\u0435\u0440\u0435\u0432\u0435\u0434\u0443 \u043D\u0430 \u0434\u0440\u0443\u0433\u043E\u0439 \u0438 \u0441\u043D\u043E\u0432\u0430 \u0441\u043B\u0443\u0448\u0430\u044E. \u0427\u0442\u043E\u0431\u044B \u0432\u044B\u0439\u0442\u0438, \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u0441\u0442\u043E\u043F\xBB \u0438\u043B\u0438 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB." },
+  { v: 67, k: /имени|эхо|вызов|wake|нажати/, n: "\u0412\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438", t: "\u0412\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438\xBB. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u042D\u0445\u043E\xBB \u2014 \u043F\u043E\u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0442\u0435 \u0432\u0438\u0431\u0440\u0430\u0446\u0438\u044E \u2014 \u0438 \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0431\u0435\u0437 \u043D\u0430\u0436\u0430\u0442\u0438\u044F. \u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C: \xAB\u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E \u043D\u0430\u0436\u0430\u0442\u0438\u044E\xBB \u0438\u043B\u0438 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438\xBB. \u0418\u0437\u043D\u0430\u0447\u0430\u043B\u044C\u043D\u043E \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u043E." },
+  { v: 67, k: /разговор|диалог|продолжени/, n: "\u0420\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430", t: "\u0420\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430\xBB. \u041F\u043E\u0441\u043B\u0435 \u043E\u0442\u0432\u0435\u0442\u0430 \u044F \u0435\u0449\u0451 \u043F\u044F\u0442\u044C \u0441\u0435\u043A\u0443\u043D\u0434 \u0441\u043B\u0443\u0448\u0430\u044E \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0435\u043D\u0438\u0435, \u043D\u0430\u0436\u0438\u043C\u0430\u0442\u044C \u043D\u0435 \u043D\u0443\u0436\u043D\u043E. \u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C: \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430\xBB. \u0418\u0437\u043D\u0430\u0447\u0430\u043B\u044C\u043D\u043E \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u043E." },
+  { v: 67, k: /сценари|ночь/, n: "\u0421\u0432\u043E\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438", t: "\u0421\u0432\u043E\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043E\u0434\u043D\u043E\u0439 \u0444\u0440\u0430\u0437\u043E\u0439. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043A\u043E\u0433\u0434\u0430 \u0433\u043E\u0432\u043E\u0440\u044E \u043D\u043E\u0447\u044C \u2014 \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439\xBB. \u041F\u043E\u0442\u043E\u043C \u043F\u0440\u043E\u0441\u0442\u043E \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u043D\u043E\u0447\u044C\xBB \u0438\u043B\u0438 \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043D\u043E\u0447\u044C\xBB \u2014 \u0438 \u044F \u0432\u0441\u0451 \u0441\u0434\u0435\u043B\u0430\u044E. \xAB\u041A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438\xBB \u2014 \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u044E. \xAB\u0423\u0434\u0430\u043B\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u043D\u043E\u0447\u044C\xBB \u2014 \u0443\u0434\u0430\u043B\u044E." },
+  { v: 67, k: /утро|утрен|сводк/, n: "\u0414\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E", t: "\u0414\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0434\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E\xBB. \u042F \u043D\u0430\u0437\u043E\u0432\u0443 \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0443, \u0437\u0430\u0440\u044F\u0434, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438 \u0438 \u043D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F." },
+  { v: 67, k: /компас|север|таймер|дуг/, n: "\u041A\u043E\u043C\u043F\u0430\u0441 \u0438 \u0434\u0443\u0433\u0430 \u0442\u0430\u0439\u043C\u0435\u0440\u0430", t: "\u041D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u043A\u043E\u043C\u043F\u0430\u0441 \u0438 \u0434\u0443\u0433\u0430 \u0442\u0430\u0439\u043C\u0435\u0440\u0430. \u0412 \u0432\u0438\u0434\u0435 \xAB\u041A\u043E\u043C\u043F\u0430\u0441\xBB \u0441\u0442\u0440\u0435\u043B\u043A\u0430 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442 \u043D\u0430 \u0441\u0435\u0432\u0435\u0440. \u0415\u0441\u043B\u0438 \u0438\u0434\u0451\u0442 \u0442\u0430\u0439\u043C\u0435\u0440, \u043F\u043E \u043A\u0440\u0430\u044E \u044D\u043A\u0440\u0430\u043D\u0430 \u0432\u0438\u0434\u043D\u0430 \u0434\u0443\u0433\u0430 \u2014 \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C." },
+  { v: 66, k: /волн|рябь/, n: "\u0412\u043E\u043B\u043D\u044B \u0433\u043E\u043B\u043E\u0441\u0430", t: "\u0412\u043E\u043B\u043D\u044B \u0432\u043E\u043A\u0440\u0443\u0433 \u043A\u043D\u043E\u043F\u043A\u0438 \u043F\u043E\u044F\u0432\u043B\u044F\u044E\u0442\u0441\u044F, \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u0433\u0434\u0430 \u0432\u044B \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435. \u0421\u0442\u0430\u0440\u044B\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0441\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u044E\u0442 \u0441\u0430\u043C\u0438." },
+  { v: 65, k: /нескольк|сразу|вместе/, n: "\u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043C\u0430\u043D\u0434 \u0441\u0440\u0430\u0437\u0443", t: "\u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043C\u0430\u043D\u0434 \u0432 \u043E\u0434\u043D\u043E\u0439 \u0444\u0440\u0430\u0437\u0435. \u0421\u043A\u0430\u0436\u0438\u0442\u0435, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439 \u0438 \u0431\u043B\u044E\u0442\u0443\u0437, \u044F\u0440\u043A\u043E\u0441\u0442\u044C 5\xBB. \u0412\u044B\u043F\u043E\u043B\u043D\u044E \u0432\u0441\u0451 \u043F\u043E \u043E\u0447\u0435\u0440\u0435\u0434\u0438." },
+  { v: 65, k: /вибрац/, n: "\u0412\u0438\u0431\u0440\u0430\u0446\u0438\u044F", t: "\u0412\u0438\u0431\u0440\u0430\u0446\u0438\u044F. \u041D\u0430\u0436\u0430\u043B\u0438 \u0438 \u0441\u043A\u0430\u0437\u0430\u043B\u0438 \u2014 \u043A\u043E\u0440\u043E\u0442\u043A\u0430\u044F \u0432\u0438\u0431\u0440\u0430\u0446\u0438\u044F, \u0437\u043D\u0430\u0447\u0438\u0442 \u044F \u0443\u0441\u043B\u044B\u0448\u0430\u043B\u0430. \u041E\u0442\u0432\u0435\u0442 \u0433\u043E\u0442\u043E\u0432 \u2014 \u0435\u0449\u0451 \u043E\u0434\u043D\u0430 \u0432\u0438\u0431\u0440\u0430\u0446\u0438\u044F." },
+  { v: 64, k: /зовут|имя/, n: "\u0418\u043C\u044F \u042D\u0445\u043E", t: "\u041C\u0435\u043D\u044F \u0437\u043E\u0432\u0443\u0442 \u042D\u0445\u043E. \u0421\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u0447\u0442\u043E \u0443\u0433\u043E\u0434\u043D\u043E \u2014 \u043E\u0442\u0432\u0435\u0447\u0443 \u0433\u043E\u043B\u043E\u0441\u043E\u043C." },
+  { v: 63, k: /цвет|подсвет/, n: "\u0426\u0432\u0435\u0442", t: "\u0426\u0432\u0435\u0442. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043C\u0435\u043D\u0438 \u0446\u0432\u0435\u0442 \u043D\u0430 \u0441\u0438\u043D\u0438\u0439\xBB, \u0437\u0435\u043B\u0451\u043D\u044B\u0439, \u043A\u0440\u0430\u0441\u043D\u044B\u0439, \u0444\u0438\u043E\u043B\u0435\u0442\u043E\u0432\u044B\u0439 \u0438 \u0434\u0440\u0443\u0433\u0438\u0435. \u041C\u0435\u043D\u044F\u0435\u0442\u0441\u044F \u0446\u0432\u0435\u0442 \u0441\u0432\u0435\u0447\u0435\u043D\u0438\u044F \u0438 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u044B\u0445 \u0432\u043E\u043B\u043D." },
+  { v: 63, k: /телеграм|отправ|сообщени/, n: "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438", t: "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438. \u041F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E\u0439 \u0432 \u0422\u0435\u043B\u0435\u0433\u0440\u0430\u043C \u044F \u0437\u0430\u0447\u0438\u0442\u044B\u0432\u0430\u044E \u0442\u0435\u043A\u0441\u0442 \u0438 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?\xBB. \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u0434\u0430\xBB \u0438\u043B\u0438 \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439\xBB \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044E, \xAB\u043D\u0435\u0442\xBB \u2014 \u043E\u0442\u043C\u0435\u043D\u044E, \xAB\u0438\u0437\u043C\u0435\u043D\u0438\xBB \u2014 \u043F\u0440\u043E\u0434\u0438\u043A\u0442\u0443\u0435\u0442\u0435 \u0437\u0430\u043D\u043E\u0432\u043E." },
+  { v: 62, k: /телеграм|войди|qr|код/, n: "\u0412\u0445\u043E\u0434 \u0432 \u0422\u0435\u043B\u0435\u0433\u0440\u0430\u043C", t: "\u0421\u0432\u043E\u0439 \u0422\u0435\u043B\u0435\u0433\u0440\u0430\u043C. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043E\u0439\u0434\u0438 \u0432 \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C\xBB. \u041D\u0430 \u044D\u043A\u0440\u0430\u043D\u0435 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F QR-\u043A\u043E\u0434 \u2014 \u043E\u0442\u0441\u043A\u0430\u043D\u0438\u0440\u0443\u0439\u0442\u0435 \u0435\u0433\u043E \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u043E\u043C \u0432 \u0422\u0435\u043B\u0435\u0433\u0440\u0430\u043C\u0435: \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430, \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E. \u0412\u044B\u0439\u0442\u0438: \xAB\u0432\u044B\u0439\u0434\u0438 \u0438\u0437 \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C\u0430\xBB." },
+  { v: 53, k: /энергосбер|экономи|батаре/, n: "\u042D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u0435", t: "\u042D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u0435. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F\xBB \u0438\u043B\u0438 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F\xBB." },
+  { v: 53, k: /как дела/, n: "\u041A\u0430\u043A \u0434\u0435\u043B\u0430", t: "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043A\u0430\u043A \u0434\u0435\u043B\u0430\xBB \u2014 \u043E\u0442\u0432\u0435\u0447\u0443, \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u044F \u0437\u0430\u0440\u044F\u0434 \u0431\u0430\u0442\u0430\u0440\u0435\u0438." },
+  { v: 49, k: /прочитай|сообщени|ответ/, n: "\u0427\u0442\u0435\u043D\u0438\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439", t: "\u0427\u0442\u0435\u043D\u0438\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB \u0438\u043B\u0438 \xAB\u043A\u0430\u043A\u0438\u0435 \u043D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB. \u042F \u043D\u0430\u0437\u043E\u0432\u0443, \u043E\u0442 \u043A\u043E\u0433\u043E, \u0438 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u044E. \u041F\u043E\u0442\u043E\u043C \u043C\u043E\u0436\u043D\u043E \u0441\u043A\u0430\u0437\u0430\u0442\u044C \xAB\u043E\u0442\u0432\u0435\u0442\u044C\xBB \u0438 \u043F\u0440\u043E\u0434\u0438\u043A\u0442\u043E\u0432\u0430\u0442\u044C \u043E\u0442\u0432\u0435\u0442." },
+  { v: 48, k: /отправ|напиш|сообщени|ватсап|телеграм/, n: "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439", t: "\u041E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043E\u0442\u043F\u0440\u0430\u0432\u044C \u043C\u0430\u043C\u0435 \u0432 \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C: \u043A\u0443\u043F\u0438 \u0445\u043B\u0435\u0431\xBB. \u042F \u0437\u0430\u0447\u0438\u0442\u0430\u044E \u0438 \u0441\u043F\u0440\u043E\u0448\u0443 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?\xBB. \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u044C\xBB \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044E, \xAB\u0438\u0437\u043C\u0435\u043D\u0438\xBB \u2014 \u043F\u0440\u043E\u0434\u0438\u043A\u0442\u0443\u0435\u0442\u0435 \u0437\u0430\u043D\u043E\u0432\u043E, \xAB\u043D\u0435\u0442\xBB \u2014 \u043E\u0442\u043C\u0435\u043D\u044E." },
+  { v: 51, k: /яркост|громкост|звук|тише|громче/, n: "\u042F\u0440\u043A\u043E\u0441\u0442\u044C \u0438 \u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C", t: "\u042F\u0440\u043A\u043E\u0441\u0442\u044C \u0438 \u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 5\xBB \u2014 \u044D\u0442\u043E 50 \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432, \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 10\xBB \u2014 \u0441\u0442\u043E. \u0422\u0430\u043A \u0436\u0435: \xAB\u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C 7\xBB, \xAB\u0442\u0438\u0448\u0435\xBB, \xAB\u0433\u0440\u043E\u043C\u0447\u0435\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\xBB, \xAB\u0432\u0435\u0440\u043D\u0438 \u0437\u0432\u0443\u043A\xBB, \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C \u043D\u0430 \u043C\u0430\u043A\u0441\u0438\u043C\u0443\u043C\xBB." },
+  { v: 47, k: /вайфай|wi|блютуз|bluetooth|интернет|данн/, n: "\u0412\u0430\u0439\u0444\u0430\u0439, \u0431\u043B\u044E\u0442\u0443\u0437, \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442", t: "\u0412\u0430\u0439\u0444\u0430\u0439, \u0431\u043B\u044E\u0442\u0443\u0437 \u0438 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0431\u043B\u044E\u0442\u0443\u0437\xBB, \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\xBB." },
+  { v: 47, k: /компас/, n: "\u041A\u043E\u043C\u043F\u0430\u0441", t: "\u041A\u043E\u043C\u043F\u0430\u0441 \u2014 \u044D\u0442\u043E \u0432\u0438\u0434 \u044D\u043A\u0440\u0430\u043D\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434 \u043D\u0430 \u043A\u043E\u043C\u043F\u0430\u0441\xBB." },
+  { v: 47, k: /обзор|голос|вид/, n: "\u041E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432 \u0438 \u0432\u0438\u0434\u043E\u0432", t: "\u041E\u0431\u0437\u043E\u0440. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\xBB \u2014 \u044F \u043F\u043E \u043E\u0447\u0435\u0440\u0435\u0434\u0438 \u043F\u043E\u043A\u0430\u0436\u0443 \u0433\u043E\u043B\u043E\u0441\u0430, \u0438\u043B\u0438 \xAB\u043E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432\xBB \u2014 \u043F\u043E\u043A\u0430\u0436\u0443 \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F. \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u044D\u0442\u043E\u0442\xBB, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u043D\u0440\u0430\u0432\u0438\u0442\u0441\u044F." },
+  { v: 46, k: /врем|час|заряд|батаре/, n: "\u0412\u0440\u0435\u043C\u044F \u0438 \u0437\u0430\u0440\u044F\u0434", t: "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\xBB \u0438\u043B\u0438 \xAB\u043A\u0430\u043A\u043E\u0439 \u0437\u0430\u0440\u044F\u0434\xBB \u2014 \u043E\u0442\u0432\u0435\u0447\u0443 \u0441\u0440\u0430\u0437\u0443." },
+  { v: 46, k: /контакт|сохрани|измени/, n: "\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u044B", t: "\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u044B. \xAB\u0421\u043E\u0445\u0440\u0430\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0412\u0430\u0441\u044F, \u043D\u043E\u043C\u0435\u0440 \u2026\xBB \u2014 \u0441\u043E\u0445\u0440\u0430\u043D\u044E. \xAB\u0421\u043A\u043E\u043B\u044C\u043A\u043E \u0443 \u043C\u0435\u043D\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB \u2014 \u043D\u0430\u0437\u043E\u0432\u0443 \u0447\u0438\u0441\u043B\u043E \u0438 \u0441\u043F\u0438\u0441\u043E\u043A. \xAB\u0418\u0437\u043C\u0435\u043D\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0412\u0430\u0441\u044F\xBB \u2014 \u043F\u043E\u043C\u0435\u043D\u044F\u044E \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440. \xAB\u0423\u0434\u0430\u043B\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442 \u0412\u0430\u0441\u044F\xBB \u2014 \u0443\u0434\u0430\u043B\u044E." },
+  { v: 44, k: /голос|вид|верни|обратно/, n: "\u0413\u043E\u043B\u043E\u0441 \u0438 \u0432\u0438\u0434", t: "\u0413\u043E\u043B\u043E\u0441 \u0438 \u0432\u0438\u0434. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u0438\u043B\u0438 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB \u2014 \u043F\u043E\u043C\u0435\u043D\u044F\u044E. \xAB\u0412\u0435\u0440\u043D\u0438 \u0433\u043E\u043B\u043E\u0441 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB \u0438\u043B\u0438 \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB \u2014 \u0432\u0435\u0440\u043D\u0443 \u043F\u0440\u0435\u0436\u043D\u0438\u0439." },
+  { v: 42, k: /открой|приложени|запусти/, n: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435", t: "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u043A\u0430\u043C\u0435\u0440\u0443\xBB, \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430\xBB, \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u044E\u0442\u0443\u0431\xBB \u2014 \u043B\u044E\u0431\u043E\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u043F\u043E \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044E." },
+  { v: 35, k: /музык|spotify|спотифай|песн/, n: "\u041C\u0443\u0437\u044B\u043A\u0430", t: "\u041C\u0443\u0437\u044B\u043A\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043C\u0443\u0437\u044B\u043A\u0443\xBB \u2014 \u043E\u0442\u043A\u0440\u043E\u044E Spotify \u0438\u043B\u0438 \u0434\u0440\u0443\u0433\u043E\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435, \u043A\u043E\u0442\u043E\u0440\u043E\u0435 \u0432\u044B \u0432\u044B\u0431\u0440\u0430\u043B\u0438 \u0432 \u043F\u0435\u0440\u0432\u044B\u0439 \u0440\u0430\u0437." },
+  { v: 32, k: /посмотри|камер|что видишь|фото/, n: "\u041A\u0430\u043C\u0435\u0440\u0430", t: "\u041A\u0430\u043C\u0435\u0440\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0438, \u0447\u0442\u043E \u044D\u0442\u043E\xBB \u2014 \u0441\u0434\u0435\u043B\u0430\u044E \u0441\u043D\u0438\u043C\u043E\u043A \u0438 \u0440\u0430\u0441\u0441\u043A\u0430\u0436\u0443, \u0447\u0442\u043E \u0432\u0438\u0436\u0443. \u041A\u0430\u043C\u0435\u0440\u0430 \u0432\u044B\u0434\u0432\u0438\u0433\u0430\u0435\u0442\u0441\u044F \u2014 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F, \u0437\u0430\u0434\u0432\u0438\u0433\u0430\u0435\u0442\u0441\u044F \u2014 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F." },
+  { v: 30, k: /офлайн|без интернета|vosk/, n: "\u0411\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430", t: "\u0411\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u044F \u0442\u043E\u0436\u0435 \u043F\u043E\u043D\u0438\u043C\u0430\u044E \u043A\u043E\u043C\u0430\u043D\u0434\u044B: \u0437\u0432\u043E\u043D\u043A\u0438, \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B, \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440\u044B, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438 \u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F." },
+  { v: 28, k: /позвони|звонок|набер/, n: "\u0417\u0432\u043E\u043D\u043A\u0438", t: "\u0417\u0432\u043E\u043D\u043A\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043F\u043E\u0437\u0432\u043E\u043D\u0438 \u043C\u0430\u043C\u0435\xBB. \u042F \u0441\u043F\u0440\u043E\u0448\u0443 \xAB\u041F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C?\xBB \u2014 \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u0434\u0430\xBB, \u0438 \u044F \u043D\u0430\u0431\u0435\u0440\u0443. \u0415\u0441\u043B\u0438 \u0438\u043C\u044F \u043F\u043E\u0445\u043E\u0436\u0435 \u043D\u0430 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432 \u2014 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0443 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u044B." },
+  { v: 26, k: /погод|температур|прогноз/, n: "\u041F\u043E\u0433\u043E\u0434\u0430", t: "\u041F\u043E\u0433\u043E\u0434\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043A\u0430\u043A\u0430\u044F \u043F\u043E\u0433\u043E\u0434\u0430\xBB, \xAB\u043F\u043E\u0433\u043E\u0434\u0430 \u0437\u0430\u0432\u0442\u0440\u0430\xBB, \xAB\u043F\u043E\u0433\u043E\u0434\u0430 \u0432 \u0410\u043B\u043C\u0430\u0442\u044B\xBB \u0438\u043B\u0438 \xAB\u043F\u043E\u0433\u043E\u0434\u0430 \u043D\u0430 \u0441\u0443\u0431\u0431\u043E\u0442\u0443\xBB. \u0411\u0435\u0437 \u0433\u043E\u0440\u043E\u0434\u0430 \u2014 \u0421\u0435\u043C\u0435\u0439." },
+  { v: 24, k: /найди|поиск|загугли/, n: "\u041F\u043E\u0438\u0441\u043A", t: "\u041F\u043E\u0438\u0441\u043A \u0432 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0435. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043D\u0430\u0439\u0434\u0438 \u2026\xBB \u2014 \u0438 \u044F \u043E\u0442\u043A\u0440\u043E\u044E \u043F\u043E\u0438\u0441\u043A \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435." },
+  { v: 23, k: /будильник|разбуди/, n: "\u0411\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438", t: "\u0411\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7\xBB, \xAB\u0440\u0430\u0437\u0431\u0443\u0434\u0438 \u0432 6:30\xBB, \xAB\u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 15 \u044F\u043D\u0432\u0430\u0440\u044F \u0432 8\xBB. \u0417\u0432\u043E\u043D\u0438\u0442 \u0434\u0430\u0436\u0435 \u0441 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u043D\u044B\u043C \u044D\u043A\u0440\u0430\u043D\u043E\u043C \u0438 \u0431\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430. \xAB\u0423\u0434\u0430\u043B\u0438 \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\xBB \u2014 \u0443\u0434\u0430\u043B\u044E." },
+  { v: 22, k: /напомни|напоминани/, n: "\u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F", t: "\u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043D\u0430\u043F\u043E\u043C\u043D\u0438 \u0447\u0435\u0440\u0435\u0437 \u0447\u0430\u0441 \u043F\u043E\u0437\u0432\u043E\u043D\u0438\u0442\u044C \u043C\u0430\u043C\u0435\xBB \u0438\u043B\u0438 \xAB\u043D\u0430\u043F\u043E\u043C\u043D\u0438 \u0437\u0430\u0432\u0442\u0440\u0430 \u0432 9 \u043A\u0443\u043F\u0438\u0442\u044C \u0445\u043B\u0435\u0431\xBB. \xAB\u041A\u0430\u043A\u0438\u0435 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F\xBB \u2014 \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u044E, \xAB\u0443\u0434\u0430\u043B\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435\xBB \u2014 \u0443\u0434\u0430\u043B\u044E." },
+  { v: 22, k: /таймер/, n: "\u0422\u0430\u0439\u043C\u0435\u0440\u044B", t: "\u0422\u0430\u0439\u043C\u0435\u0440\u044B. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0442\u0430\u0439\u043C\u0435\u0440 \u043D\u0430 5 \u043C\u0438\u043D\u0443\u0442\xBB. \xAB\u0421\u043A\u043E\u043B\u044C\u043A\u043E \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C\xBB \u2014 \u0441\u043A\u0430\u0436\u0443, \xAB\u043E\u0442\u043C\u0435\u043D\u0438 \u0442\u0430\u0439\u043C\u0435\u0440\xBB \u2014 \u043E\u0442\u043C\u0435\u043D\u044E." },
+  { v: 22, k: /заметк|запиши|запомни/, n: "\u0417\u0430\u043C\u0435\u0442\u043A\u0438", t: "\u0417\u0430\u043C\u0435\u0442\u043A\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0437\u0430\u043F\u0438\u0448\u0438: \u043A\u0443\u043F\u0438\u0442\u044C \u043C\u043E\u043B\u043E\u043A\u043E\xBB \u0438\u043B\u0438 \xAB\u0437\u0430\u043F\u043E\u043C\u043D\u0438 \u2026\xBB. \xAB\u041C\u043E\u0438 \u0437\u0430\u043C\u0435\u0442\u043A\u0438\xBB \u2014 \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u044E, \xAB\u0443\u0434\u0430\u043B\u0438 \u0437\u0430\u043C\u0435\u0442\u043A\u0443\xBB \u2014 \u0443\u0434\u0430\u043B\u044E." },
+  { v: 21, k: /настройк|модел|глубин/, n: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438", t: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043E\u0442\u043A\u0440\u043E\u0439 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438\xBB \u2014 \u0442\u0430\u043C \u043C\u043E\u0434\u0435\u043B\u044C, \u0433\u043E\u043B\u043E\u0441 \u0438 \u0433\u043B\u0443\u0431\u0438\u043D\u0430 \u0440\u0430\u0437\u043C\u044B\u0448\u043B\u0435\u043D\u0438\u0439, \u043A\u0440\u0443\u043F\u043D\u043E." },
+  { v: 20, k: /вопрос|спрос|отвеч/, n: "\u0412\u043E\u043F\u0440\u043E\u0441\u044B", t: "\u0418 \u0433\u043B\u0430\u0432\u043D\u043E\u0435: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u0438 \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u0447\u0442\u043E \u0443\u0433\u043E\u0434\u043D\u043E \u2014 \u044F \u043E\u0442\u0432\u0435\u0447\u0443 \u0433\u043E\u043B\u043E\u0441\u043E\u043C." }
+];
+let helpPos = null;
+async function helpSpeak(list, from) {
+  const ac = new AbortController();
+  job = ac;
+  helpPos = { list, i: from, at: Date.now() };
+  let lastV = from > 0 ? list[from - 1].v : 0;
+  for (let i = from; i < list.length; i++) {
+    if (ac.signal.aborted || job !== ac) return;
+    helpPos.i = i;
+    helpPos.at = Date.now();
+    const h = list[i], t = gend((h.v !== lastV && list.length > 3 ? "\u0412\u0435\u0440\u0441\u0438\u044F " + h.v + ". " : "") + h.t);
+    lastV = h.v;
+    saidNow(t);
+    const cap = "\u{1F4D6} " + (i + 1) + "/" + list.length + " \xB7 " + h.n;
+    const b = await vGet(t);
+    if (ac.signal.aborted) return;
+    if (b) await playWav(b, ac.signal, cap);
+    else if (!seemsOffline()) {
+      const sp = createSpeaker(ac.signal, () => cap, () => {
+      });
+      sp.push(t);
+      sp.end();
+      await sp.done;
+    } else await browserSpeak(t, ac.signal, cap);
+  }
+  if (!ac.signal.aborted) {
+    helpPos = null;
+    if (job === ac) job = null;
+    speakSeq([list.length === HELP.length ? "\u042D\u0442\u043E \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438. \u0421\u043F\u0440\u043E\u0441\u0438\u0442\u0435: \u043A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u2014 \u0438 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435, \u0440\u0430\u0441\u0441\u043A\u0430\u0436\u0443 \u043F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435." : "\u042D\u0442\u043E \u0432\u0441\u0451. \u0427\u0442\u043E\u0431\u044B \u0443\u0441\u043B\u044B\u0448\u0430\u0442\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0437\u0432\u0443\u0447\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438."]);
+  }
+}
+function helpFind(topic) {
+  const t = normName(topic || "");
+  if (!t) return [];
+  const words = t.split(" ").filter((w) => w.length > 2);
+  return HELP.filter((h) => h.k.test(t) || words.some((w) => h.k.test(w)) || normName(h.n).includes(t));
+}
+function helpCalls(t) {
+  if (/^(эхо )?(какая|какой|назови|скажи|озвучь)( у тебя| твоя| твой| мне)? (версия|версию|номер версии)( эхо| приложения| у тебя)?$/.test(t) || /^(эхо )?(твоя |какая )?версия( эхо)?$/.test(t)) return [{ name: "help_features", args: { version: true } }];
+  if (/^(эхо )?(озвучь|расскажи|перечисли|назови|прочитай|скажи|зачитай|покажи)[а-я]* (мне )?(все |всё |свои |твои |полностью )*(функци|команд|возможност|что ты умеешь)/.test(t) || /^(эхо )?(что ты умеешь|что ты можешь|что умеешь|какие (у тебя )?(есть )?(функции|команды|возможности)|список (функций|команд)|все (функции|команды)|помощь|справка)( эхо)?$/.test(t)) return [{ name: "help_features", args: {} }];
+  if (/^(эхо )?(какие новые функции|что ты нового умеешь|что нового ты умеешь|что нового умеешь|новые функции|последние функции|новые команды|что добавили|что добавилось)( в (эхо|версии|последней версии|обновлении|приложении))?( эхо)?$/.test(t) || /^(эхо )?(что нового|что добавилось|что добавили|что изменилось) в (эхо|версии|последней версии|обновлении|приложении|тебе)( эхо)?$/.test(t)) return [{ name: "help_features", args: { latest: true } }];
+  if (helpPos && Date.now() - helpPos.at < 30 * 6e4 && /^(продолжи|продолжай|дальше|давай дальше|читай дальше|продолжи функции|продолжи список|следующ[а-я]*)$/.test(t)) return [{ name: "help_features", args: { resume: true } }];
+  const m = t.match(/^(?:как работает|как работают|расскажи про|расскажи о|расскажи об|как пользоваться|как включить|помощь по|что такое|объясни)\s+(?:функци[яюи]\s+|команд[уаы]\s+|режим\s+)?(.+)$/);
+  if (m && helpFind(m[1]).length) return [{ name: "help_features", args: { topic: m[1] } }];
+  return null;
+}
 function localCalls67(t, raw, p) {
+  if (p && p.type === "scen") return [{ name: "_scen", args: { text: raw } }];
+  if (p && p.type === "dlclean") {
+    if (SC_YES.test(t)) return [{ name: "_dl", args: { yes: true } }];
+    if (SC_NO.test(t)) return [{ name: "_dl", args: { yes: false } }];
+    setPending(null);
+    p = null;
+  }
   if (p) return null;
+  {
+    const h = helpCalls(t);
+    if (h) return h;
+  }
+  {
+    const k = scenKey(t.replace(/^(?:включи|запусти|выполни|активируй|давай)\s+/, ""));
+    if (k && scenAll().some((x) => x.k === k)) return [{ name: "_scen_run", args: { name: k } }];
+  }
+  if (/^(эхо )?(спокойной ночи|доброй ночи|спокойной|я спать|иду спать|я пошел спать|я пошла спать|пошел спать|пора спать|отбой|ночи)( эхо)?$/.test(t)) return [{ name: "good_night", args: {} }];
+  if (/(очисти|почисти|удали|сотри|убери|чисти)[а-я]* (всю )?(историю|данные|кэш|кеш)?\s*(хрома|хром|браузера|chrome|гугл хрома)/.test(t) || /^(очисти|почисти|сотри)[а-я]* (хром|браузер|chrome|историю|историю браузера|историю загрузок|загрузки браузера)$/.test(t)) return [{ name: "chrome_clear", args: {} }];
+  if (/(удали|очисти|почисти|сотри|убери|чисти)[а-я]* (все |всё )?(скачанн|загруженн|загрузк|скачк|закачк|файлы? из загруз)/.test(t)) return [{ name: "downloads_clean", args: { apk: /(приложени|apk|апк|программ)/.test(t) } }];
+  if (/(погод|температур|сколько градус|на улице|прогноз)/.test(t) && t.split(" ").length <= 8 && !/(недел|выходн|через|числа|понедельн|вторник|сред[уа]|четверг|пятниц|суббот|воскресен|месяц|вчера|утром|вечером|ночью|днем|днём)/.test(t)) {
+    const city = (" " + t + " ").match(/ (?:в|во) ([а-я-]+) /);
+    if (!city || /^(семе|семей|городе|нашем|моем|моём)/.test(city[1])) {
+      const off = /послезавтра/.test(t) ? 2 : /завтра/.test(t) ? 1 : 0;
+      return [{ name: "get_weather", args: off ? { day_offset: off } : { now: true } }];
+    }
+  }
   if (/только по (нажатию|кнопке)|(не|перестань) (слушай|слушать|отзывайся|откликайся)[а-я]* (меня )?(постоянно|всегда|на имя|на эхо|по имени)/.test(t) || /(выключи|отключи|убери|выруби|деактивируй)[а-я]* (вызов|активаци|включени|реакци|прослушивани|слушани|отклик)[а-я]* (по имени|голосом|по слову|на имя|на слово|на эхо)/.test(t) || /(выключи|отключи)[а-я]* (режим )?(вызов[а]? )?(по имени|по слову эхо|на эхо)/.test(t)) return [{ name: "mode_switch", args: { what: "wake", on: false } }];
   if (/(включи|верни|активируй|разреши)[а-я]* (вызов|активаци|включени|отклик)[а-я]* (по имени|голосом|по слову|на имя|на слово|на эхо)/.test(t) || /(отзывайся|откликайся|реагируй|слушай) (на имя|на эхо|по имени|на слово эхо|меня (постоянно|всегда))/.test(t) || /(включи|верни)[а-я]* (режим )?(по имени|по слову эхо|на эхо)/.test(t)) return [{ name: "mode_switch", args: { what: "wake", on: true } }];
   if (/(режим[а-я]* )?(разговор|диалог|бесед)[а-я]*/.test(t) && /(включи|выключи|отключи|убери|верни|активируй|режим)/.test(t) && /режим|(включи|выключи|отключи) (разговор|диалог|бесед)/.test(t) && t.split(" ").length <= 5)
@@ -8860,30 +9228,117 @@ function localCalls67(t, raw, p) {
     const m = t.match(/^(?:удали|убери|сотри|забудь|отмени)[а-я]* сценари[йяю] (.+)$/);
     if (m) return [{ name: "scenario", args: { action: "delete", name: m[1] } }];
   }
+  if (/^(?:создай|сделай|добавь|запиши|новый|придумай|настрой)(?: мне)?(?: новый| свой)? сценари[йя]$/.test(t) || /^новый сценари[йя]$/.test(t)) return [{ name: "scenario", args: { action: "save" } }];
   {
-    const m = t.match(/^(?:создай |запомни |добавь |сделай |новый |запиши )?(?:сценари[йя]|когда (?:я )?(?:говорю|скажу|произношу))\s+(.+)$/);
+    const m = String(raw).match(/^\s*(?:добавь|допиши)\s+(?:в|к)\s+сценари[йюя]\s+(.+)$/i);
     if (m) {
-      let name = "", steps = "";
-      const q = raw.match(/[«"„“']([^»"“”']{1,40})[»"“”']/);
-      if (q) {
-        name = normName(q[1]);
-        steps = raw.slice(raw.indexOf(q[0]) + q[0].length);
-      } else {
-        name = m[1].split(" ")[0];
-        steps = raw.replace(new RegExp("^.*?" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + `[\xBB"\u201D']?`, "i"), "");
-      }
-      steps = steps.replace(/^[\s\-—–:,.]+/, "").replace(/^(?:это|то|значит|тогда|делай|сделай|ты|пусть)[\s,:]+/i, "").trim();
-      if (name && steps) return [{ name: "scenario", args: { action: "save", name, steps } }];
+      const [name, steps] = scenNameSplit(m[1]);
+      if (name) return [{ name: "scenario", args: { action: "add", name, steps: steps.replace(/^[\s\-—–:,.]+/, "") } }];
     }
   }
-  {
-    const k = scenKey(t.replace(/^(?:включи|запусти|выполни|активируй|давай)\s+/, ""));
-    if (k && scenAll().some((x) => x.k === k)) return [{ name: "_scen_run", args: { name: k } }];
+  if (/^(?:создай |запомни |добавь |сделай |новый |запиши |настрой )?(?:сценари[йя]|когда (?:я )?(?:говорю|скажу|произношу))\s+(.+)$/.test(t)) {
+    const rest = String(raw).replace(/^.*?(?:сценари[йя]|говорю|скажу|произношу)[\s,:—–-]*/i, "");
+    let [name, steps] = scenNameSplit(rest);
+    steps = steps.replace(/^[\s\-—–:,.]+/, "").replace(/^(?:это|то|значит|тогда|делай|сделай|ты|пусть|надо)[\s,:]+/i, "").trim();
+    if (name) return [{ name: "scenario", args: steps ? { action: "save", name, steps } : { action: "save", name } }];
   }
   return null;
 }
 function tools67(c, a, out, res) {
   if (c.name === "good_morning") return true;
+  if (c.name === "_scen" || c.name === "scenario_answer") {
+    const p = pendingNow();
+    if (p && p.type === "dlclean") {
+      const t = normName(a.text || "");
+      if (SC_YES.test(t)) {
+        setPending(null);
+        dlDo(p, out, res);
+      } else {
+        setPending(null);
+        out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0443\u0434\u0430\u043B\u044F\u044E.");
+      }
+      return true;
+    }
+    if (!scenAnswer(a.text || "", out, res)) out.push("\u041D\u0435 \u043F\u043E\u043D\u044F\u043B.");
+    return true;
+  }
+  if (c.name === "help_features") {
+    if (a.version) {
+      out.push("\u042F \u042D\u0445\u043E, \u0432\u0435\u0440\u0441\u0438\u044F " + APP_VERSION + ".");
+      return true;
+    }
+    if (a.resume && helpPos) {
+      const hp = helpPos;
+      out.push("\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u044E.");
+      res.after = () => helpSpeak(hp.list, hp.i);
+      return true;
+    }
+    let list = HELP;
+    if (a.topic) {
+      list = helpFind(a.topic);
+      if (!list.length) {
+        out.push("\u041D\u0435 \u0437\u043D\u0430\u044E \u0442\u0430\u043A\u043E\u0439 \u0444\u0443\u043D\u043A\u0446\u0438\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0437\u0432\u0443\u0447\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438.");
+        return true;
+      }
+    } else if (a.latest) {
+      const top = HELP[0].v;
+      list = HELP.filter((h) => h.v === top);
+      out.push("\u041D\u043E\u0432\u043E\u0435 \u0432 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u0432\u0435\u0440\u0441\u0438\u0438.");
+    } else out.push("\u0412\u043E\u0442 \u0432\u0441\u0435 \u043C\u043E\u0438 \u0444\u0443\u043D\u043A\u0446\u0438\u0438, \u043D\u0430\u0447\u0438\u043D\u0430\u044F \u0441 \u043D\u043E\u0432\u044B\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443, \u0447\u0442\u043E\u0431\u044B \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C, \u0438 \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\xBB, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C.");
+    if (a.topic && list.length === 1) {
+      out.push(list[0].t);
+      return true;
+    }
+    res.after = () => helpSpeak(list, 0);
+    return true;
+  }
+  if (c.name === "_dl") {
+    const p = pendingNow();
+    setPending(null);
+    if (p && p.type === "dlclean" && a.yes) dlDo(p, out, res);
+    else out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0443\u0434\u0430\u043B\u044F\u044E.");
+    return true;
+  }
+  if (c.name === "downloads_clean") {
+    dlAsk(!!a.apk, false, out, res);
+    return true;
+  }
+  if (c.name === "chrome_clear") {
+    dlAsk(false, true, out, res);
+    return true;
+  }
+  if (c.name === "good_night") {
+    if (!APP || !APP.goodNight) {
+      out.push("\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438! \u0412\u044B\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u044D\u043A\u0440\u0430\u043D \u044F \u043C\u043E\u0433\u0443 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+      return true;
+    }
+    let st = "";
+    try {
+      st = APP.lockState();
+    } catch (e) {
+    }
+    if (st === "none") {
+      out.push("\u0427\u0442\u043E\u0431\u044B \u044F \u0433\u0430\u0441\u0438\u043B \u044D\u043A\u0440\u0430\u043D, \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u044D\u0442\u043E: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB. \u041F\u043E\u0442\u043E\u043C \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437: \u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438.");
+      res.after = () => {
+        try {
+          APP.adminRequest();
+        } catch (e) {
+        }
+      };
+      return true;
+    }
+    if (window.TR && TR.on) trStop(true);
+    convoOk = false;
+    setPending(null);
+    out.push("\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438!");
+    res.after = () => setTimeout(() => {
+      try {
+        APP.goodNight();
+      } catch (e) {
+      }
+    }, 200);
+    return true;
+  }
   if (c.name === "mode_switch") {
     const on = a.on !== false;
     if (a.what === "wake") {
@@ -8940,7 +9395,7 @@ function tools67(c, a, out, res) {
     const act = a.action || "list";
     if (act === "list") {
       const l = scenAll();
-      out.push(l.length ? "\u0412\u0430\u0448\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438: " + l.map((x) => "\xAB" + x.name + "\xBB \u2014 " + x.steps).join("; ") + "." : "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0435\u0432 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442. \u0421\u043A\u0430\u0436\u0438\u0442\u0435, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u043A\u043E\u0433\u0434\u0430 \u0433\u043E\u0432\u043E\u0440\u044E \u043D\u043E\u0447\u044C \u2014 \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7.");
+      out.push(l.length ? "\u0412\u0430\u0448\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438: " + l.map((x) => "\xAB" + x.name + "\xBB \u2014 " + x.steps).join("; ") + "." : "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0435\u0432 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u0441\u043E\u0437\u0434\u0430\u0439 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u2014 \u0438 \u044F \u0441\u043F\u0440\u043E\u0448\u0443 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438 \u043A\u043E\u043C\u0430\u043D\u0434\u044B.");
       return true;
     }
     if (act === "delete") {
@@ -8953,21 +9408,24 @@ function tools67(c, a, out, res) {
       return true;
     }
     if (act === "save") {
-      const name = scenKey(a.name || ""), steps = String(a.steps || "").trim().replace(/[.!]+$/, "");
-      if (!name || !steps) {
-        out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u0442\u0430\u043A: \u043A\u043E\u0433\u0434\u0430 \u0433\u043E\u0432\u043E\u0440\u044E \u043D\u043E\u0447\u044C \u2014 \u0438 \u0434\u0430\u043B\u044C\u0448\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0447\u0435\u0440\u0435\u0437 \u0437\u0430\u043F\u044F\u0442\u0443\u044E.");
+      const name = scenKey(a.name || ""), steps = Array.isArray(a.steps) ? a.steps.join(", ") : String(a.steps || "").trim();
+      if (!name) {
+        setPending({ type: "scen", step: "name" });
+        out.push("\u041A\u0430\u043A \u043D\u0430\u0437\u0432\u0430\u0442\u044C \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439? \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u0441\u043B\u043E\u0432\u043E, \u043F\u043E \u043A\u043E\u0442\u043E\u0440\u043E\u043C\u0443 \u044F \u0435\u0433\u043E \u0432\u044B\u043F\u043E\u043B\u043D\u044E, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u043D\u043E\u0447\u044C.");
+        res.listen = true;
         return true;
       }
-      const { calls, left } = scenSteps(steps);
-      if (!calls.length) {
-        out.push("\u041D\u0435 \u043F\u043E\u043D\u044F\u043B \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0434\u043B\u044F \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F \xAB" + name + "\xBB. \u0421\u043A\u0430\u0436\u0438\u0442\u0435, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7.");
+      scenPropose(name, steps, out, res);
+      return true;
+    }
+    if (act === "add") {
+      const sc = scenGet(a.name || "");
+      if (!sc) {
+        out.push("\u041D\u0435\u0442 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F \xAB" + (a.name || "") + "\xBB.");
         return true;
       }
-      const l = scenAll().filter((x) => x.k !== name);
-      l.push({ k: name, name, steps, at: Date.now() });
-      scenSave(l);
-      vibrate([30, 40, 30]);
-      out.push("\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \xAB" + name + "\xBB \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D: " + steps + "." + (left.length ? " \u041D\u0435 \u043F\u043E\u043D\u044F\u043B: " + left.join(", ") + "." : "") + " \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \xAB" + name + "\xBB \u2014 \u0438 \u044F \u0432\u0441\u0451 \u0441\u0434\u0435\u043B\u0430\u044E.");
+      const base = sc.calls || scenSteps(sc.steps).calls, baseOk = sc.calls ? String(sc.steps || "").split(", ").filter(Boolean) : scenSteps(sc.steps).ok;
+      scenPropose(sc.name, Array.isArray(a.steps) ? a.steps.join(", ") : String(a.steps || ""), out, res, base, baseOk);
       return true;
     }
     return false;
@@ -9215,10 +9673,12 @@ async function ask(wavBytes, mime, opts) {
   const ac = new AbortController();
   job = ac;
   const t0 = performance.now();
-  let tText = 0, tSound = 0, geminiDone = false;
+  let tText = 0, tSound = 0, geminiDone = false, voskP = null, voskRes = null;
   livePrewarm();
-  if (mime === "audio/wav" && APP && voskReady() && !opts.image && (!pendingNow() || /^(confirmCall|edit|review|msg|inbox)$/.test(pending.type))) {
-    voskText(wavBytes).then((v) => {
+  if (mime === "audio/wav" && APP && voskReady() && !opts.image && (!pendingNow() || /^(confirmCall|edit|review|msg|inbox|scen|dlclean)$/.test(pending.type))) {
+    voskP = voskText(wavBytes);
+    voskP.then((v) => {
+      voskRes = v;
       if (geminiDone || ac.signal.aborted || job !== ac) return;
       if (v && !v.err && (!String(v.text || "").trim() || isEcho(v.text))) {
         ac.abort();
@@ -9411,6 +9871,21 @@ async function ask(wavBytes, mime, opts) {
       return offlineSummary();
     }
     if (e.status === 429 || e.status >= 500 || e.busy) {
+      if (voskP && !opts.image && (job === ac || !job)) {
+        const v = voskRes || await Promise.race([voskP, sleep(1500).then(() => null)]);
+        if (v && v.text && !isEcho(v.text)) {
+          let lc = [];
+          try {
+            lc = localCalls(v.text);
+          } catch (_) {
+          }
+          if (lc && lc.length && !lc.some((x) => x.name === "_say")) {
+            if (job === ac) job = null;
+            lastQuestion = v.text + " (Gemini \u0437\u0430\u043D\u044F\u0442 \u2192 \u0432\u044B\u043F\u043E\u043B\u043D\u0435\u043D\u043E \u043D\u0430 \u0447\u0430\u0441\u0430\u0445)";
+            return handleCalls(lc, v.text);
+          }
+        }
+      }
       if (job === ac || !job) {
         const ac2 = new AbortController();
         job = ac2;
@@ -9424,6 +9899,11 @@ async function ask(wavBytes, mime, opts) {
         }
         if (job === ac2) job = null;
         else return;
+        if (!opts.retried && performance.now() - t0 < 16e3) {
+          Object.keys(busyUntil).forEach((k) => delete busyUntil[k]);
+          setState("thinking", "Gemini \u0437\u0430\u043D\u044F\u0442, \u043F\u0440\u043E\u0431\u0443\u044E \u0435\u0449\u0451\u2026");
+          return ask(wavBytes, mime, Object.assign({}, opts, { retried: true }));
+        }
       } else return;
     }
     vibrate([80, 60, 80]);
@@ -10335,8 +10815,34 @@ let permStarted = false;
 function startPerm() {
   if (permStarted) return;
   permStarted = true;
-  $("perm").classList.add("open");
-  permAsk(false);
+  if (!APP) {
+    $("perm").classList.add("open");
+    permAsk(false);
+    return;
+  }
+  const perms = () => {
+    if (APP.permState) setupAll(false);
+    else if (!APP.hasMic()) requestMic();
+  };
+  if (!welcomeNeeded()) {
+    setTimeout(perms, 800);
+    return;
+  }
+  let tries = 0;
+  const go = () => {
+    if ((state !== "idle" || job || window.ringing && ringing) && ++tries < 40) return setTimeout(go, 1e3);
+    welcomeSay().then(() => setTimeout(perms, 300));
+  };
+  setTimeout(go, 1200);
+}
+function welcomeNeeded() {
+  return localStorage.getItem("gw_ver_said") !== APP_VERSION;
+}
+async function welcomeSay() {
+  const first = !localStorage.getItem("gw_ver_said");
+  localStorage.setItem("gw_ver_said", APP_VERSION);
+  vibrate([30, 50, 30]);
+  await speakSeq([first ? "\u041F\u0440\u0438\u0432\u0435\u0442! \u042F \u042D\u0445\u043E, \u0432\u0435\u0440\u0441\u0438\u044F " + APP_VERSION + ". \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430 \u043A\u043D\u043E\u043F\u043A\u0443 \u0438 \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u0447\u0442\u043E \u0443\u0433\u043E\u0434\u043D\u043E. \u0427\u0442\u043E\u0431\u044B \u0443\u0437\u043D\u0430\u0442\u044C \u0432\u0441\u0435 \u043C\u043E\u0438 \u0444\u0443\u043D\u043A\u0446\u0438\u0438, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u043E\u0437\u0432\u0443\u0447\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438." : "\u042D\u0445\u043E \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0430 \u0434\u043E \u0432\u0435\u0440\u0441\u0438\u0438 " + APP_VERSION + ". \u0427\u0442\u043E\u0431\u044B \u0443\u0437\u043D\u0430\u0442\u044C, \u0447\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u0447\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E \u0432 \u042D\u0445\u043E."], "\u042D\u0445\u043E \xB7 \u0432\u0435\u0440\u0441\u0438\u044F " + APP_VERSION);
 }
 setState("idle", IDLE_TEXT());
 window.checkAlarm();
