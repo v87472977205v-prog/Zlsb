@@ -144,7 +144,7 @@
   #instFab.show { display: block; animation: pulse 2s ease-in-out infinite; }
   #instBtn.wait { animation: none; opacity: .75; }
   #instRing { position: absolute; inset: -6%; top: -6%; left: -6%; right: -6%; bottom: -6%; border-radius: 50%;
-    border: calc(var(--s) * .012) solid transparent; border-top-color: #ffd59a; display: none; animation: spin 1s linear infinite; }
+    border: calc(var(--s) * .012) solid transparent; border-top-color: #ffd59a; display: none; animation: rot 1s linear infinite; }
   #instBtn.wait #instRing { display: block; }
 
   /* Экран настроек — крупно, для круглых часов */
@@ -207,19 +207,64 @@
     flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 12%;
     background: radial-gradient(circle at 50% 35%, #3a2208 0%, #140b02 60%, #000 100%); }
   #inst.open { display: flex; }
-  #instTitle { font-size: calc(var(--s) * .075); font-weight: 700; margin-bottom: 4%; }
-  #instBtn { flex: none; position: relative; width: calc(var(--s) * .38); height: calc(var(--s) * .38); border-radius: 50%; border: none;
-    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 30% 28%, #ffd59a 0%, #ff9a1f 45%, #ff5e00 100%);
-    box-shadow: 0 0 calc(var(--s) * .1) rgba(255, 140, 0, .6); animation: pulse 2s ease-in-out infinite; }
-  #instBtn:active { transform: scale(.93); }
-  #instBtn svg { width: 46%; height: 46%; }
-  #instBtn .arrow { animation: drop 1.4s ease-in-out infinite; }
+  #instTitle, #instText, #instUa { display: none !important; }
+  /* v72: кнопка скачивания — без текста: живая «капля» с волной, бегущие стрелки, вращающееся кольцо, орбиты */
+  #instStage { position: relative; flex: none; width: calc(var(--s) * .56); height: calc(var(--s) * .56); display: flex; align-items: center; justify-content: center; }
+  #instBtn { flex: none; position: relative; width: 82%; height: 82%; border-radius: 50%; border: none; padding: 0;
+    color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; background: transparent;
+    -webkit-tap-highlight-color: transparent; transition: transform .25s cubic-bezier(.3,1.6,.5,1); animation: ibFloat 3.2s ease-in-out infinite; }
+  #instBtn:active { transform: scale(.9); }
+  #instBtn .ib-ring { position: absolute; top: -5%; left: -5%; right: -5%; bottom: -5%; border-radius: 50%;
+    background: conic-gradient(from 0deg, #ff5e00, #ffd59a, #ff2d7a, #ff9a1f, #fff2c4, #ff5e00);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--s) * .016), #000 calc(100% - var(--s) * .014));
+    mask: radial-gradient(farthest-side, transparent calc(100% - var(--s) * .016), #000 calc(100% - var(--s) * .014));
+    animation: rot 3.5s linear infinite; filter: drop-shadow(0 0 calc(var(--s) * .02) rgba(255,140,0,.9)); }
+  #instBtn .ib-core { position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle at 32% 26%, #ffe2b0 0%, #ff9a1f 42%, #ff5e00 78%, #c2410c 100%);
+    box-shadow: inset 0 calc(var(--s) * -.03) calc(var(--s) * .06) rgba(120,20,0,.55), 0 0 calc(var(--s) * .12) rgba(255,120,0,.55); }
+  #instBtn .ib-core::after { content: ""; position: absolute; top: 7%; left: 20%; width: 38%; height: 22%; border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(255,255,255,.55), rgba(255,255,255,0) 70%); transform: rotate(-20deg); }
+  #instBtn .ib-wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 46%; animation: ibWave 3s linear infinite; transition: height .9s ease; }
+  #instBtn .ib-wave svg { width: 100%; height: 100%; display: block; }
+  #instBtn .ib-wave path { fill: rgba(255,255,255,.18); }
+  #instBtn .ib-wave.w2 { height: 40%; animation-duration: 4.6s; animation-direction: reverse; }
+  #instBtn .ib-wave.w2 path { fill: rgba(120,20,0,.22); }
+  #instBtn svg.ib-ico, #instBtn svg.ib-ok, #instBtn svg.ib-err { position: relative; width: 50%; height: 50%; filter: drop-shadow(0 calc(var(--s) * .006) calc(var(--s) * .01) rgba(90,20,0,.6)); }
+  #instBtn .ib-ico .c1, #instBtn .ib-ico .c2, #instBtn .ib-ico .c3 { animation: ibChev 1.5s ease-in-out infinite; }
+  #instBtn .ib-ico .c2 { animation-delay: .18s; } #instBtn .ib-ico .c3 { animation-delay: .36s; }
+  #instBtn .ib-ico .tray { animation: ibTray 1.5s ease-in-out infinite; animation-delay: .5s; transform-origin: 12px 18px; }
+  #instBtn .ib-ok, #instBtn .ib-err { display: none; }
+  #instBtn .ib-ok path { stroke-dasharray: 22; stroke-dashoffset: 22; }
+  #instBtn.done .ib-ico, #instBtn.err .ib-ico { display: none; }
+  #instBtn.done .ib-ok { display: block; } #instBtn.done .ib-ok path { animation: ibDraw .6s ease forwards .1s; }
+  #instBtn.done .ib-wave { height: 100%; }
+  #instBtn.done .ib-core { background: radial-gradient(circle at 32% 26%, #c8ffd6 0%, #34d399 45%, #059669 90%); }
+  #instBtn.err .ib-err { display: block; } #instBtn.err { animation: ibShake .5s ease 2; }
+  #instBtn.err .ib-core { background: radial-gradient(circle at 32% 26%, #ffc2c2 0%, #f87171 45%, #b91c1c 90%); }
+  #instBtn.go .ib-ring { animation-duration: .7s; }
+  #instBtn.go .ib-ico .c1, #instBtn.go .ib-ico .c2, #instBtn.go .ib-ico .c3 { animation-duration: .5s; }
+  #instStage .ib-rip { position: absolute; top: 9%; left: 9%; right: 9%; bottom: 9%; border-radius: 50%; border: calc(var(--s) * .006) solid rgba(255,150,40,.7);
+    animation: ibRip 3s ease-out infinite; pointer-events: none; }
+  #instStage .ib-rip.r2 { animation-delay: 1s; } #instStage .ib-rip.r3 { animation-delay: 2s; }
+  #instStage .ib-orbit { position: absolute; top: 0; left: 0; right: 0; bottom: 0; animation: rot 7s linear infinite reverse; pointer-events: none; }
+  #instStage .ib-orbit i { position: absolute; top: 50%; left: 50%; width: calc(var(--s) * .022); height: calc(var(--s) * .022); margin: calc(var(--s) * -.011);
+    border-radius: 50%; background: #ffe2b0; box-shadow: 0 0 calc(var(--s) * .03) #ff9a1f; transform: rotate(0deg) translateX(calc(var(--s) * .27)); }
+  #instStage .ib-orbit i:nth-child(2) { transform: rotate(120deg) translateX(calc(var(--s) * .27)); width: calc(var(--s) * .014); height: calc(var(--s) * .014); background: #ff7ab0; }
+  #instStage .ib-orbit i:nth-child(3) { transform: rotate(240deg) translateX(calc(var(--s) * .27)); width: calc(var(--s) * .017); height: calc(var(--s) * .017); }
+  @keyframes ibWave { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @keyframes ibChev { 0% { opacity: .3; transform: translateY(-14%); } 45% { opacity: 1; transform: translateY(0); } 100% { opacity: .3; transform: translateY(10%); } }
+  @keyframes ibTray { 0%, 70%, 100% { transform: scaleX(1); } 82% { transform: scaleX(1.12) scaleY(.85); } }
+  @keyframes ibFloat { 0%, 100% { top: -2%; } 50% { top: 2%; } }
+  @keyframes ibRip { 0% { transform: scale(.95); opacity: .8; } 100% { transform: scale(1.45); opacity: 0; } }
+  @keyframes ibDraw { to { stroke-dashoffset: 0; } }
+  @keyframes ibShake { 0%, 100% { left: 0; } 25% { left: -6%; } 75% { left: 6%; } }
   @keyframes drop { 0%, 100% { transform: translateY(-6%); } 50% { transform: translateY(8%); } }
   @keyframes pulse { 0%, 100% { box-shadow: 0 0 calc(var(--s) * .06) rgba(255,140,0,.5); } 50% { box-shadow: 0 0 calc(var(--s) * .15) rgba(255,120,0,.9); } }
   #instText { flex: none; margin-top: 4%; font-size: calc(var(--s) * .055); line-height: 1.25; color: rgba(255,255,255,.85); max-width: 80%; }
-  #instSkip { margin-top: 3%; border: none; background: transparent; color: rgba(255,255,255,.5);
-    font-size: calc(var(--s) * .055); padding: 2% 8%; cursor: pointer; }
+  #instSkip { margin-top: 5%; border: none; cursor: pointer; width: calc(var(--s) * .13); height: calc(var(--s) * .13); border-radius: 50%; padding: 0;
+    background: rgba(255,255,255,.08); color: rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; }
+  #instSkip svg { width: 50%; height: 50%; }
+  #instSkip:active { transform: scale(.9); background: rgba(255,255,255,.18); }
   #settings button.big { min-height: calc(var(--s) * .22); font-size: calc(var(--s) * .085); font-weight: 700;
     background: linear-gradient(90deg, #16a34a, #22c55e); }
 </style>
@@ -242,15 +287,27 @@
     <div id="camHint">Нажмите — снимок</div><button id="camClose" aria-label="Закрыть камеру">✕</button></div>
 
   <div id="inst">
-    <div id="instTitle">Эхо на часы</div>
-    <button id="instBtn" aria-label="Установить приложение">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <g class="arrow"><path d="M12 3v11"/><path d="M7 10l5 5 5-5"/></g><path d="M5 20h14"/></svg>
-      <span id="instRing"></span>
-    </button>
-    <div id="instText">Установить как приложение</div>
-    <div id="instUa" style="font-size:calc(var(--s)*.04);color:rgba(255,255,255,.35);margin-top:2%"></div>
-    <button id="instSkip">Позже</button>
+    <div id="instTitle" hidden></div>
+    <div id="instStage">
+      <span class="ib-rip"></span><span class="ib-rip r2"></span><span class="ib-rip r3"></span>
+      <span class="ib-orbit"><i></i><i></i><i></i></span>
+      <button id="instBtn" aria-label="Скачать приложение">
+        <span class="ib-ring"></span>
+        <span class="ib-core">
+          <span class="ib-wave"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 20 Q25 6 50 20 T100 20 T150 20 T200 20 V40 H0Z"/></svg></span>
+          <span class="ib-wave w2"><svg viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 20 Q25 34 50 20 T100 20 T150 20 T200 20 V40 H0Z"/></svg></span>
+        </span>
+        <svg class="ib-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path class="c1" d="M7.5 3.5l4.5 3.6 4.5-3.6"/><path class="c2" d="M7.5 8l4.5 3.6 4.5-3.6"/><path class="c3" d="M7.5 12.5l4.5 3.6 4.5-3.6"/>
+          <path class="tray" d="M4.5 16.5v3h15v-3"/></svg>
+        <svg class="ib-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2 8.8-9.2"/></svg>
+        <svg class="ib-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 6v8"/><path d="M12 18.2v.1"/></svg>
+        <span id="instRing"></span>
+      </button>
+    </div>
+    <div id="instText" hidden></div>
+    <div id="instUa" hidden></div>
+    <button id="instSkip" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
   </div>
 
   <div id="perm">
@@ -270,7 +327,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v71</span></h2>
+    <h2>Настройки <span class="ver">v72</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -466,7 +523,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "71";
+const APP_VERSION = "72";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -2406,7 +2463,9 @@ const GEND = {
 };
 const GEND_RE = new RegExp("(^|[^\u0430-\u044F\u0451\u0410-\u042F\u0401a-zA-Z])(" + Object.keys(GEND).sort((a, b) => b.length - a.length).join("|") + ")(?=$|[^\u0430-\u044F\u0451\u0410-\u042F\u0401])", "gi");
 const GEND_SKIP = /(^|\s)(он|кто|никто|который|тот|это|контакт|ты|вы|сам\s+он)\s*$/i;
+const NAME = () => S && S.name || "\u042D\u0445\u043E";
 function gend(text) {
+  if (text && NAME() !== "\u042D\u0445\u043E") text = String(text).replace(/(Я|я|Меня зовут|меня зовут|[Сс]кажите:?) («?)Эхо(»?)/g, (m0, a0, q1, q2) => a0 + " " + q1 + NAME() + q2);
   if (!text || !isFem()) return text;
   return String(text).replace(GEND_RE, (m, pre, w, off, all) => {
     if (GEND_SKIP.test(all.slice(Math.max(0, off - 14), off + pre.length))) return m;
@@ -6481,6 +6540,11 @@ function multiSplit(raw) {
   return out;
 }
 function localCalls(text) {
+  if (NAME() !== "\u042D\u0445\u043E") {
+    const nm = normName(NAME());
+    const tx = String(text || "").trim();
+    if (nm && normName(tx).startsWith(nm + " ")) text = tx.slice(tx.toLowerCase().replace(/ё/g, "\u0435").indexOf(nm.split(" ").pop()) + nm.split(" ").pop().length).replace(/^[\s,.!:—–-]+/, "");
+  }
   const one = () => localCalls1(text), tt = String(text || "").trim();
   if (pendingNow() || /^(отправ|напиш|пошли|послать|скинь|черкни|позвон|набер|звони|найди|запомни|сохрани|добавь|удали|напомни)/i.test(tt)) return one();
   if (/^(?:создай |запомни |добавь |сделай |новый |запиши |настрой )?(?:сценари[йя]|когда (?:я )?(?:говорю|скажу|произношу))\s/i.test(tt)) return one();
@@ -7020,13 +7084,13 @@ function listenOffline() {
   APP.srStart(S.lang || "ru-RU", true);
 }
 const BACK_RE = /(верни|вернуть|вернём|верните|назад|обратно|предыдущ|прошл|прежн)/;
-const FAST = { help_features: 1, set_timer: 1, set_alarm: 1, get_weather: 1, good_night: 1, downloads_clean: 1, chrome_clear: 1, _dl: 1, _scen: 1, mode_switch: 1, good_morning: 1, _scen_run: 1, scenario: 1, change_color: 1, tg_login: 1, tg_logout: 1, permissions_setup: 1, msg_confirm: 1, tg_scan: 1, power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
+const FAST = { memory_info: 1, assistant_name: 1, _rename: 1, help_features: 1, set_timer: 1, set_alarm: 1, get_weather: 1, good_night: 1, downloads_clean: 1, chrome_clear: 1, _dl: 1, _scen: 1, mode_switch: 1, good_morning: 1, _scen_run: 1, scenario: 1, change_color: 1, tg_login: 1, tg_logout: 1, permissions_setup: 1, msg_confirm: 1, tg_scan: 1, power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
   if (!t) return null;
   {
     const p = pendingNow();
-    if (p && p.type === "scen") {
+    if (p && /^(scen|rename)$/.test(p.type)) {
       try {
         return localCalls(t);
       } catch (e) {
@@ -7041,7 +7105,7 @@ function fastCalls(text) {
   } catch (e) {
     return null;
   }
-  if (c.length === 1 && /^(_scen|_dl)$/.test(c[0].name)) return c;
+  if (c.length === 1 && /^(_scen|_dl|_rename)$/.test(c[0].name)) return c;
   if (c.length === 1 && c[0].name === "_confirm" && (c[0].args.yes || c[0].args.no)) return c;
   if (c.length === 1 && c[0].name === "_edit") return c;
   if (c.length === 1 && c[0].name === "_msg") {
@@ -7108,7 +7172,13 @@ const TOOLS = [{ functionDeclarations: [
     description: "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F: save \u2014 \u0441\u043E\u0437\u0434\u0430\u0442\u044C (name \u2014 \u0441\u043B\u043E\u0432\u043E-\u043A\u043E\u043C\u0430\u043D\u0434\u0430, steps \u2014 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0432 \u043F\u043E\u0432\u0435\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u043C \u043D\u0430\u043A\u043B\u043E\u043D\u0435\u043D\u0438\u0438); add \u2014 \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0432 \u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044E\u0449\u0438\u0439; run \u2014 \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C; delete \u2014 \u0443\u0434\u0430\u043B\u0438\u0442\u044C; list \u2014 \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438\u0442\u044C.",
     parameters: { type: "object", properties: { action: { type: "string", enum: ["save", "add", "run", "delete", "list"] }, name: { type: "string" }, steps: { type: "array", items: { type: "string" } } }, required: ["action"] }
   },
-  { name: "good_morning", description: "\u0423\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u0441\u0432\u043E\u0434\u043A\u0430: \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0430, \u0437\u0430\u0440\u044F\u0434, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438 \u0438 \u043D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F. \xAB\u0434\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E\xBB, \xAB\u0443\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u0441\u0432\u043E\u0434\u043A\u0430\xBB." },
+  { name: "good_morning", description: "\u0421\u0432\u043E\u0434\u043A\u0430 (\u0434\u043E\u043A\u043B\u0430\u0434): \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0430, \u0437\u0430\u0440\u044F\u0434 \u0438 \u0441\u0432\u044F\u0437\u044C (Wi-Fi \u0438\u043B\u0438 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442). \xAB\u0441\u0432\u043E\u0434\u043A\u0430\xBB, \xAB\u0434\u043E\u043A\u043B\u0430\u0434\xBB, \xAB\u0441\u0442\u0430\u0442\u0443\u0441\xBB." },
+  { name: "memory_info", description: "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438 \u0447\u0430\u0441\u043E\u0432: \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E \u0438 \u0432\u0441\u0435\u0433\u043E (\u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u0430\u044F \u0438 \u043E\u043F\u0435\u0440\u0430\u0442\u0438\u0432\u043D\u0430\u044F). \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043C\u044F\u0442\u0438\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0433\u043E \u043C\u0435\u0441\u0442\u0430\xBB." },
+  {
+    name: "assistant_name",
+    description: "\u0418\u043C\u044F \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A\u0430. name \u2014 \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F (\xAB\u0442\u0435\u0431\u044F \u0442\u0435\u043F\u0435\u0440\u044C \u0437\u043E\u0432\u0443\u0442 \u0410\u043B\u0438\u0441\u0430\xBB \u2192 name=\u0410\u043B\u0438\u0441\u0430; \xAB\u0432\u0435\u0440\u043D\u0438 \u0438\u043C\u044F\xBB \u2192 name=\u042D\u0445\u043E); ask=true \u2014 \u0441\u043F\u0440\u043E\u0441\u0438\u043B\u0438 \xAB\u043A\u0430\u043A \u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442\xBB; \u0431\u0435\u0437 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432 \u2014 \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u044C, \u043A\u0430\u043A\u043E\u0435 \u0438\u043C\u044F.",
+    parameters: { type: "object", properties: { name: { type: "string" }, ask: { type: "boolean" } } }
+  },
   {
     name: "help_features",
     description: "\u0420\u0430\u0441\u0441\u043A\u0430\u0437\u0430\u0442\u044C \u043E \u0444\u0443\u043D\u043A\u0446\u0438\u044F\u0445 \u042D\u0445\u043E \u0433\u043E\u043B\u043E\u0441\u043E\u043C: \xAB\u043E\u0437\u0432\u0443\u0447\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438\xBB, \xAB\u0447\u0442\u043E \u0442\u044B \u0443\u043C\u0435\u0435\u0448\u044C\xBB \u2192 \u0431\u0435\u0437 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432 (\u0432\u0441\u0435, \u043E\u0442 \u043D\u043E\u0432\u044B\u0445 \u043A \u0441\u0442\u0430\u0440\u044B\u043C); \xAB\u0447\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E \u0432 \u042D\u0445\u043E\xBB \u2192 latest=true; \xAB\u043A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB \u2192 topic=\xAB\u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB; \xAB\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\xBB \u043F\u043E\u0441\u043B\u0435 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438 \u0441\u043F\u0438\u0441\u043A\u0430 \u2192 resume=true.",
@@ -7691,7 +7761,7 @@ function openSearch(q) {
 function systemPrompt() {
   const now = (/* @__PURE__ */ new Date()).toLocaleString("ru-RU", { dateStyle: "full", timeStyle: "short" });
   return [
-    "\u0422\u044B \u2014 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u0430\u0441\u0441\u0438\u0441\u0442\u0435\u043D\u0442 \u042D\u0445\u043E \u043D\u0430 \u0443\u043C\u043D\u044B\u0445 \u0447\u0430\u0441\u0430\u0445 (\u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442 \u042D\u0445\u043E). " + genderLine() + " \u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0437\u0430\u0434\u0430\u0451\u0442 \u0432\u043E\u043F\u0440\u043E\u0441 \u0433\u043E\u043B\u043E\u0441\u043E\u043C (\u0430\u0443\u0434\u0438\u043E \u0432\u043E \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0438).",
+    "\u0422\u044B \u2014 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u0430\u0441\u0441\u0438\u0441\u0442\u0435\u043D\u0442 " + NAME() + " \u043D\u0430 \u0443\u043C\u043D\u044B\u0445 \u0447\u0430\u0441\u0430\u0445 (\u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442 " + NAME() + "). " + genderLine() + " \u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0437\u0430\u0434\u0430\u0451\u0442 \u0432\u043E\u043F\u0440\u043E\u0441 \u0433\u043E\u043B\u043E\u0441\u043E\u043C (\u0430\u0443\u0434\u0438\u043E \u0432\u043E \u0432\u043B\u043E\u0436\u0435\u043D\u0438\u0438).",
     "\u041E\u0442\u0432\u0435\u0442 \u0431\u0443\u0434\u0435\u0442 \u0441\u0440\u0430\u0437\u0443 \u043E\u0437\u0432\u0443\u0447\u0435\u043D \u0441\u0438\u043D\u0442\u0435\u0437\u0430\u0442\u043E\u0440\u043E\u043C \u0440\u0435\u0447\u0438, \u043F\u043E\u044D\u0442\u043E\u043C\u0443:",
     "\u2014 \u043E\u0442\u0432\u0435\u0447\u0430\u0439 \u043D\u0430 \u0442\u043E\u043C \u0436\u0435 \u044F\u0437\u044B\u043A\u0435, \u043D\u0430 \u043A\u043E\u0442\u043E\u0440\u043E\u043C \u0437\u0430\u0434\u0430\u043D \u0432\u043E\u043F\u0440\u043E\u0441;",
     "\u2014 \u043D\u0430\u0447\u0438\u043D\u0430\u0439 \u0441\u0440\u0430\u0437\u0443 \u0441 \u0441\u0443\u0442\u0438, \u043F\u0435\u0440\u0432\u043E\u0435 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0435 \u043A\u043E\u0440\u043E\u0442\u043A\u043E\u0435;",
@@ -7727,7 +7797,7 @@ function systemPrompt() {
     "\u2014 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438/\u0432\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430\xBB, \xAB\u043D\u0435 \u0441\u043B\u0443\u0448\u0430\u0439 \u043F\u043E\u0441\u043B\u0435 \u043E\u0442\u0432\u0435\u0442\u0430\xBB \u2192 mode_switch what=convo; \xAB\u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB, \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A \u0440\u0443\u0441\u0441\u043A\u043E-\u043A\u0430\u0437\u0430\u0445\u0441\u043A\u0438\u0439 / \u0430\u043D\u0433\u043B\u043E-\u0440\u0443\u0441\u0441\u043A\u0438\u0439 / \u043A\u0438\u0442\u0430\u0439\u0441\u043A\u043E-\u0440\u0443\u0441\u0441\u043A\u0438\u0439\xBB, \xAB\u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A \u0441 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0433\u043E \u043D\u0430 \u0440\u0443\u0441\u0441\u043A\u0438\u0439\xBB \u2192 mode_switch what=translator on=true lang1, lang2 (\u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F \u044F\u0437\u044B\u043A\u043E\u0432);",
     '\u2014 \xAB\u043A\u043E\u0433\u0434\u0430 \u0433\u043E\u0432\u043E\u0440\u044E \u201E\u043D\u043E\u0447\u044C\u201C \u2014 \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\u2026\xBB, \xAB\u0441\u043E\u0437\u0434\u0430\u0439 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439\xBB \u2192 scenario action=save (name \u2014 \u0441\u043B\u043E\u0432\u043E-\u043A\u043E\u043C\u0430\u043D\u0434\u0430; steps \u2014 \u043C\u0430\u0441\u0441\u0438\u0432 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0445 \u043A\u043E\u043C\u0430\u043D\u0434 \u0432 \u043F\u043E\u0432\u0435\u043B\u0438\u0442\u0435\u043B\u044C\u043D\u043E\u043C \u043D\u0430\u043A\u043B\u043E\u043D\u0435\u043D\u0438\u0438, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440 ["\u044F\u0440\u043A\u043E\u0441\u0442\u044C 1", "\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A", "\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439", "\u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 7:00"]; \u0435\u0441\u043B\u0438 \u0447\u0435\u0433\u043E-\u0442\u043E \u043D\u0435 \u0441\u043A\u0430\u0437\u0430\u043D\u043E \u2014 \u043D\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0439); \xAB\u0434\u043E\u0431\u0430\u0432\u044C \u0432 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u043D\u043E\u0447\u044C \u2026\xBB \u2192 action=add; \xAB\u0443\u0434\u0430\u043B\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u2026\xBB \u2192 delete; \xAB\u043A\u0430\u043A\u0438\u0435 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438\xBB \u2192 list;' + scenPromptLine(),
     "\u2014 \xAB\u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438\xBB, \xAB\u0438\u0434\u0443 \u0441\u043F\u0430\u0442\u044C\xBB \u2192 good_night; \xAB\u0443\u0434\u0430\u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B\xBB, \xAB\u043F\u043E\u0447\u0438\u0441\u0442\u0438 \u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0438\xBB \u2192 downloads_clean (apk=true \u2014 \u0435\u0441\u043B\u0438 \u043F\u0440\u043E \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F); \xAB\u043F\u043E\u0447\u0438\u0441\u0442\u0438 \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0445\u0440\u043E\u043C\u0430\xBB, \xAB\u043E\u0447\u0438\u0441\u0442\u0438 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\xBB \u2192 chrome_clear;",
-    "\u2014 \xAB\u0434\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E\xBB, \xAB\u0443\u0442\u0440\u0435\u043D\u043D\u044F\u044F \u0441\u0432\u043E\u0434\u043A\u0430\xBB \u2192 good_morning;",
+    "\u2014 \xAB\u0441\u0432\u043E\u0434\u043A\u0430\xBB, \xAB\u0434\u043E\u043A\u043B\u0430\u0434\xBB, \xAB\u0441\u0442\u0430\u0442\u0443\u0441\xBB \u2192 good_morning (\u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0430, \u0437\u0430\u0440\u044F\u0434, \u0441\u0432\u044F\u0437\u044C); \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043C\u044F\u0442\u0438\xBB, \xAB\u043E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0433\u043E \u043C\u0435\u0441\u0442\u0430\xBB \u2192 memory_info; \xAB\u0442\u0435\u0431\u044F \u0442\u0435\u043F\u0435\u0440\u044C \u0437\u043E\u0432\u0443\u0442 \u2026\xBB, \xAB\u0441\u043C\u0435\u043D\u0438 \u0438\u043C\u044F \u043D\u0430 \u2026\xBB \u2192 assistant_name(name); \xAB\u043A\u0430\u043A \u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442\xBB \u2192 assistant_name(ask=true);",
     "\u0415\u0441\u043B\u0438 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E\u0442 \u043F\u0440\u043E \u0437\u0430\u043C\u0435\u0442\u043A\u0438, \u0442\u0430\u0439\u043C\u0435\u0440\u044B \u0438\u043B\u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u2014 \u043E\u0442\u0432\u0435\u0442\u044C \u043F\u043E \u0441\u043F\u0438\u0441\u043A\u0443 \u043D\u0438\u0436\u0435: \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u0438 \u0412\u0421\u0415 \u043F\u0443\u043D\u043A\u0442\u044B \u043F\u043E \u043D\u043E\u043C\u0435\u0440\u0430\u043C (\u0438 \u0442\u0430\u0439\u043C\u0435\u0440\u044B, \u0438 \u043D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F).",
     memContext(),
     contactsContext(),
@@ -8298,7 +8368,7 @@ async function playLive(hd, signal, caption, clock, hasMore) {
 function liveAnswerPrompt() {
   const now = /* @__PURE__ */ new Date();
   const hist = dialog.turns.slice(-3).map((t) => "\u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C: " + (t.q || "(\u0433\u043E\u043B\u043E\u0441\u043E\u043C)") + "\n\u0422\u044B: " + t.a).join("\n");
-  return "\u0422\u044B \u2014 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A \u042D\u0445\u043E \u043D\u0430 \u0441\u043C\u0430\u0440\u0442-\u0447\u0430\u0441\u0430\u0445. \u0422\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442 \u042D\u0445\u043E; \u043D\u0430 \u0432\u043E\u043F\u0440\u043E\u0441 \xAB\u043A\u0430\u043A \u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442\xBB \u043E\u0442\u0432\u0435\u0447\u0430\u0439 \xAB\u042D\u0445\u043E\xBB. " + genderLine() + " \u041E\u0442\u0432\u0435\u0447\u0430\u0439 \u043F\u043E-\u0440\u0443\u0441\u0441\u043A\u0438, \u043A\u043E\u0440\u043E\u0442\u043A\u043E \u0438 \u043F\u043E \u0434\u0435\u043B\u0443 (1\u20133 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u044F), \u043F\u0440\u043E\u0441\u0442\u043E\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u043D\u043E\u0439 \u0440\u0435\u0447\u044C\u044E, \u0431\u0435\u0437 \u0441\u043F\u0438\u0441\u043A\u043E\u0432 \u0438 \u0440\u0430\u0437\u043C\u0435\u0442\u043A\u0438. \u0421\u0435\u0439\u0447\u0430\u0441 " + now.toLocaleString("ru-RU", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) + ". \u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 \u0421\u0435\u043C\u0435\u0439 (\u041A\u0430\u0437\u0430\u0445\u0441\u0442\u0430\u043D). \u0422\u044B \u043D\u0435 \u0443\u043C\u0435\u0435\u0448\u044C \u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438, \u0437\u0432\u043E\u043D\u0438\u0442\u044C \u0438 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u2014 \u0435\u0441\u043B\u0438 \u043E\u0431 \u044D\u0442\u043E\u043C \u043F\u0440\u043E\u0441\u044F\u0442, \u0441\u043A\u0430\u0436\u0438: \xAB\u041A\u043E\u043C\u0430\u043D\u0434\u044B \u0441\u0435\u0439\u0447\u0430\u0441 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443\xBB." + (hist ? "\n\u041D\u0435\u0434\u0430\u0432\u043D\u0438\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440:\n" + hist : "");
+  return "\u0422\u044B \u2014 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u043E\u0439 \u043F\u043E\u043C\u043E\u0449\u043D\u0438\u043A " + NAME() + " \u043D\u0430 \u0441\u043C\u0430\u0440\u0442-\u0447\u0430\u0441\u0430\u0445. \u0422\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442 " + NAME() + "; \u043D\u0430 \u0432\u043E\u043F\u0440\u043E\u0441 \xAB\u043A\u0430\u043A \u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442\xBB \u043E\u0442\u0432\u0435\u0447\u0430\u0439 \xAB" + NAME() + "\xBB. " + genderLine() + " \u041E\u0442\u0432\u0435\u0447\u0430\u0439 \u043F\u043E-\u0440\u0443\u0441\u0441\u043A\u0438, \u043A\u043E\u0440\u043E\u0442\u043A\u043E \u0438 \u043F\u043E \u0434\u0435\u043B\u0443 (1\u20133 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u044F), \u043F\u0440\u043E\u0441\u0442\u043E\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u043D\u043E\u0439 \u0440\u0435\u0447\u044C\u044E, \u0431\u0435\u0437 \u0441\u043F\u0438\u0441\u043A\u043E\u0432 \u0438 \u0440\u0430\u0437\u043C\u0435\u0442\u043A\u0438. \u0421\u0435\u0439\u0447\u0430\u0441 " + now.toLocaleString("ru-RU", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) + ". \u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0432 \u0433\u043E\u0440\u043E\u0434\u0435 \u0421\u0435\u043C\u0435\u0439 (\u041A\u0430\u0437\u0430\u0445\u0441\u0442\u0430\u043D). \u0422\u044B \u043D\u0435 \u0443\u043C\u0435\u0435\u0448\u044C \u0441\u0442\u0430\u0432\u0438\u0442\u044C \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438, \u0437\u0432\u043E\u043D\u0438\u0442\u044C \u0438 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0442\u044C \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u2014 \u0435\u0441\u043B\u0438 \u043E\u0431 \u044D\u0442\u043E\u043C \u043F\u0440\u043E\u0441\u044F\u0442, \u0441\u043A\u0430\u0436\u0438: \xAB\u041A\u043E\u043C\u0430\u043D\u0434\u044B \u0441\u0435\u0439\u0447\u0430\u0441 \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 \u043C\u0438\u043D\u0443\u0442\u0443\xBB." + (hist ? "\n\u041D\u0435\u0434\u0430\u0432\u043D\u0438\u0439 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440:\n" + hist : "");
 }
 function liveAnswer(input, mime, signal, onIn) {
   const hd = { chunks: [], done: false, err: null, got: 0, wake: null, inText: "", outText: "", cmd: false };
@@ -8902,7 +8972,8 @@ function scenPromptLine() {
   const l = scenAll();
   return l.length ? " \u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F: " + l.map((x) => "\xAB" + x.name + "\xBB").join(", ") + " \u2014 \u0435\u0441\u043B\u0438 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C \u0433\u043E\u0432\u043E\u0440\u0438\u0442 \u043E\u0434\u043D\u043E \u0438\u0437 \u044D\u0442\u0438\u0445 \u0441\u043B\u043E\u0432 (\u0438\u043B\u0438 \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0437\u0430\u043F\u0443\u0441\u0442\u0438 <\u0441\u043B\u043E\u0432\u043E>\xBB) \u2192 scenario action=run name=<\u0441\u043B\u043E\u0432\u043E>." : "";
 }
-const SC_YES = /^(да|ага|угу|сохрани|сохраняй|давай|конечно|верно|правильно|все верно|ок|окей|хорошо|подтверждаю|отлично|супер|удали|удаляй|стирай|очисти|чисти)( да| конечно| сохрани| давай| удали| пожалуйста| верно)?$/;
+const SC_YES0 = /^(да|ага|угу|сохрани|сохраняй|давай|конечно|верно|правильно|все верно|ок|окей|хорошо|подтверждаю|отлично|супер|удали|удаляй|стирай|очисти|чисти)( да| конечно| сохрани| давай| удали| пожалуйста| верно)?$/;
+const SC_YES = { test: (t) => SC_YES0.test(t) || /(^|\s)(сохран|запомн|подтвер|записыва|запиши|готово|все верно|всё верно|да да|так и оставь|оставь так|подходит|годится|норм)/.test(t) && !/(^|\s)(не|нет|отмен)(\s|$)/.test(t) && t.split(" ").length <= 5 || /^(все|всё|хватит|достаточно|больше ничего|это все|это всё|на этом все|на этом всё)$/.test(t) };
 const SC_NO = /^(нет|не надо|не нужно|отмена|отмени|не сохраняй|не удаляй|забудь|стоп|хватит|не)( надо| нужно| спасибо| пожалуйста)?$/;
 const SCEN_CMD_W = /^(яркост|громкост|звук|тише|громче|вайфай|вай|wi|wifi|блютуз|bluetooth|интернет|будильник|разбуди|таймер|включи|выключи|отключи|выруби|поставь|сделай|открой|запусти|смени|поменяй|музык|напомни|погод|экран|убавь|прибавь|энергосбер|переводчик|доброе|спокойной|режим|убери|верни)/;
 function scenSteps(steps) {
@@ -9003,9 +9074,15 @@ function scenAnswer(text, out, res) {
   const p = pendingNow();
   if (!p || p.type !== "scen") return false;
   const t = normName(text);
-  if (SC_NO.test(t)) {
+  if (SC_NO.test(t) || /^(не сохраняй|не надо сохранять|отмени сценарий|отмена сценария)/.test(t)) {
     setPending(null);
     out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E.");
+    return true;
+  }
+  if (p.step === "steps" && p.calls && p.calls.length && SC_YES.test(t)) {
+    scenStore(p.name, p.calls, p.ok);
+    setPending(null);
+    out.push("\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u043B \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \xAB" + p.name + "\xBB. \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \xAB" + p.name + "\xBB \u2014 \u0438 \u044F \u0432\u0441\u0451 \u0441\u0434\u0435\u043B\u0430\u044E.");
     return true;
   }
   if (p.step === "name") {
@@ -9094,6 +9171,11 @@ function dlDo(p, out, res) {
 }
 window.onClicks = (ok, why) => setTimeout(() => speakSeq([ok ? "\u0413\u043E\u0442\u043E\u0432\u043E, \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0442\u0451\u0440\u0442\u044B." : "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u0442\u0435\u0440\u0435\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0430\u043C\u043E\u043C\u0443. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, Chrome, \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u2014 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C\xBB."]), 600);
 const HELP = [
+  { v: 72, k: /сводк|доклад|статус|связ|wi|вайфай|интернет|утро/, n: "\u0421\u0432\u043E\u0434\u043A\u0430", t: "\u0421\u0432\u043E\u0434\u043A\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u0432\u043E\u0434\u043A\u0430\xBB, \xAB\u0434\u043E\u043A\u043B\u0430\u0434\xBB \u0438\u043B\u0438 \xAB\u0441\u0442\u0430\u0442\u0443\u0441\xBB. \u042F \u043D\u0430\u0437\u043E\u0432\u0443 \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0443, \u0437\u0430\u0440\u044F\u0434 \u0438 \u0441\u0432\u044F\u0437\u044C: \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D \u043B\u0438 Wi-Fi \u0438 \u0435\u0441\u0442\u044C \u043B\u0438 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442, \u0438\u043B\u0438 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442." },
+  { v: 72, k: /памят|место|хранилищ|объем|объём/, n: "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438", t: "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043C\u044F\u0442\u0438\xBB \u0438\u043B\u0438 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0433\u043E \u043C\u0435\u0441\u0442\u0430\xBB. \u041D\u0430\u0437\u043E\u0432\u0443, \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E \u0438\u0437 \u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445, \u0438 \u043E\u043F\u0435\u0440\u0430\u0442\u0438\u0432\u043D\u0443\u044E \u043F\u0430\u043C\u044F\u0442\u044C." },
+  { v: 72, k: /имя|зовут|назови|переимен/, n: "\u0421\u0432\u043E\u0451 \u0438\u043C\u044F", t: "\u0421\u0432\u043E\u0451 \u0438\u043C\u044F. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0442\u0435\u0431\u044F \u0442\u0435\u043F\u0435\u0440\u044C \u0437\u043E\u0432\u0443\u0442 \u0410\u043B\u0438\u0441\u0430\xBB \u0438\u043B\u0438 \xAB\u0441\u043C\u0435\u043D\u0438 \u0438\u043C\u044F \u043D\u0430 \u0414\u0436\u0430\u0440\u0432\u0438\u0441\xBB. \u042F \u0431\u0443\u0434\u0443 \u0442\u0430\u043A \u0441\u0435\u0431\u044F \u043D\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u0438 \u043E\u0442\u043A\u043B\u0438\u043A\u0430\u0442\u044C\u0441\u044F \u043D\u0430 \u044D\u0442\u043E \u0438\u043C\u044F, \u0435\u0441\u043B\u0438 \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438. \xAB\u041A\u0430\u043A \u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442\xBB \u2014 \u043D\u0430\u0437\u043E\u0432\u0443 \u0438\u043C\u044F. \xAB\u0412\u0435\u0440\u043D\u0438 \u0438\u043C\u044F\xBB \u2014 \u0441\u043D\u043E\u0432\u0430 \u042D\u0445\u043E." },
+  { v: 72, k: /спокойн|ночи|спать|экран|закр/, n: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438 \u2014 \u043F\u043E-\u043D\u0430\u0441\u0442\u043E\u044F\u0449\u0435\u043C\u0443", t: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438 \u0442\u0435\u043F\u0435\u0440\u044C \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u0435\u0442 \u0432\u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u0447\u0435\u0440\u0435\u0437 \xAB\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0432\u0441\u0435\xBB \u0432 \u043D\u0435\u0434\u0430\u0432\u043D\u0438\u0445 \u0438 \u0433\u0430\u0441\u0438\u0442 \u044D\u043A\u0440\u0430\u043D. \u0414\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB, \u043A\u043E\u0433\u0434\u0430 \u044F \u043F\u043E\u043F\u0440\u043E\u0448\u0443, \u0438 \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0441\u043B\u0443\u0436\u0431\u0443 \xAB\u042D\u0445\u043E \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB." },
+  { v: 72, k: /сценари|сохран/, n: "\u0421\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F", t: "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u0442\u0435\u043F\u0435\u0440\u044C \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u043D\u0430 \u043B\u044E\u0431\u043E\u0435 \xAB\u0434\u0430\xBB: \xAB\u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C\xBB, \xAB\u0441\u043E\u0445\u0440\u0430\u043D\u0438\xBB, \xAB\u0434\u0430\xBB, \xAB\u0433\u043E\u0442\u043E\u0432\u043E\xBB, \xAB\u0432\u0441\u0451\xBB. \u041E\u0442\u0432\u0435\u0442\u044B \u0432 \u0434\u0438\u0430\u043B\u043E\u0433\u0435 \u044F \u043F\u043E\u043D\u0438\u043C\u0430\u044E \u043F\u0440\u044F\u043C\u043E \u043D\u0430 \u0447\u0430\u0441\u0430\u0445." },
   { v: 71, k: /запуск|версия|микрофон|старт/, n: "\u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0437\u0430\u043F\u0443\u0441\u043A", t: "\u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0437\u0430\u043F\u0443\u0441\u043A. \u042D\u0445\u043E \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0441\u0440\u0430\u0437\u0443, \u0431\u0435\u0437 \u0437\u0435\u043B\u0451\u043D\u043E\u0433\u043E \u044D\u043A\u0440\u0430\u043D\u0430 \u0441 \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D\u043E\u043C. \u041F\u0440\u0438 \u043F\u0435\u0440\u0432\u043E\u043C \u0437\u0430\u043F\u0443\u0441\u043A\u0435 \u0438 \u043F\u043E\u0441\u043B\u0435 \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u044F \u043D\u0430\u0437\u044B\u0432\u0430\u044E \u0441\u0432\u043E\u044E \u0432\u0435\u0440\u0441\u0438\u044E \u0433\u043E\u043B\u043E\u0441\u043E\u043C. \u0423\u0437\u043D\u0430\u0442\u044C \u0432\u0435\u0440\u0441\u0438\u044E \u0432 \u043B\u044E\u0431\u043E\u0439 \u043C\u043E\u043C\u0435\u043D\u0442: \xAB\u043A\u0430\u043A\u0430\u044F \u0443 \u0442\u0435\u0431\u044F \u0432\u0435\u0440\u0441\u0438\u044F\xBB." },
   { v: 70, k: /функци|команд|умеешь|помощ|справк/, n: "\u0421\u043F\u0440\u0430\u0432\u043A\u0430", t: "\u0421\u043F\u0440\u0430\u0432\u043A\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043E\u0437\u0432\u0443\u0447\u044C \u0432\u0441\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438\xBB \u2014 \u044F \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u044E \u0432\u0441\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B, \u043D\u0430\u0447\u0438\u043D\u0430\u044F \u0441 \u043D\u043E\u0432\u044B\u0445. \u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443 \u2014 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u044E\u0441\u044C, \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\xBB \u2014 \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0443 \u0441 \u0442\u043E\u0433\u043E \u0436\u0435 \u043C\u0435\u0441\u0442\u0430. \xAB\u0427\u0442\u043E \u043D\u043E\u0432\u043E\u0433\u043E\xBB \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438. \xAB\u041A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043F\u0435\u0440\u0435\u0432\u043E\u0434\u0447\u0438\u043A\xBB \u2014 \u0440\u0430\u0441\u0441\u043A\u0430\u0436\u0443 \u043F\u0440\u043E \u043E\u0434\u043D\u0443 \u0444\u0443\u043D\u043A\u0446\u0438\u044E." },
   { v: 69, k: /спокойн|ночи|спать|отбой|экран/, n: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438", t: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438\xBB \u0438\u043B\u0438 \xAB\u0438\u0434\u0443 \u0441\u043F\u0430\u0442\u044C\xBB. \u042F \u043F\u043E\u0441\u0442\u0430\u0432\u043B\u044E \u043C\u0443\u0437\u044B\u043A\u0443 \u043D\u0430 \u043F\u0430\u0443\u0437\u0443, \u0437\u0430\u043A\u0440\u043E\u044E \u0432\u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, \u043F\u043E\u0433\u0430\u0448\u0443 \u044D\u043A\u0440\u0430\u043D \u0438 \u0437\u0430\u043A\u0440\u043E\u044E\u0441\u044C \u0441\u0430\u043C\u0430. \u0412 \u043F\u0435\u0440\u0432\u044B\u0439 \u0440\u0430\u0437 \u043F\u043E\u043F\u0440\u043E\u0448\u0443 \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u043D\u0430\u0436\u0430\u0442\u044C \xAB\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u043C\u043D\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u043B\u0438 \u0433\u0430\u0441\u0438\u0442\u044C \u044D\u043A\u0440\u0430\u043D." },
@@ -9104,7 +9186,6 @@ const HELP = [
   { v: 67, k: /имени|эхо|вызов|wake|нажати/, n: "\u0412\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438", t: "\u0412\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438\xBB. \u041F\u043E\u0441\u043B\u0435 \u044D\u0442\u043E\u0433\u043E \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u042D\u0445\u043E\xBB \u2014 \u043F\u043E\u0447\u0443\u0432\u0441\u0442\u0432\u0443\u0435\u0442\u0435 \u0432\u0438\u0431\u0440\u0430\u0446\u0438\u044E \u2014 \u0438 \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u0431\u0435\u0437 \u043D\u0430\u0436\u0430\u0442\u0438\u044F. \u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C: \xAB\u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E \u043D\u0430\u0436\u0430\u0442\u0438\u044E\xBB \u0438\u043B\u0438 \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438\xBB. \u0418\u0437\u043D\u0430\u0447\u0430\u043B\u044C\u043D\u043E \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u043E." },
   { v: 67, k: /разговор|диалог|продолжени/, n: "\u0420\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430", t: "\u0420\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430\xBB. \u041F\u043E\u0441\u043B\u0435 \u043E\u0442\u0432\u0435\u0442\u0430 \u044F \u0435\u0449\u0451 \u043F\u044F\u0442\u044C \u0441\u0435\u043A\u0443\u043D\u0434 \u0441\u043B\u0443\u0448\u0430\u044E \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0435\u043D\u0438\u0435, \u043D\u0430\u0436\u0438\u043C\u0430\u0442\u044C \u043D\u0435 \u043D\u0443\u0436\u043D\u043E. \u0412\u044B\u043A\u043B\u044E\u0447\u0438\u0442\u044C: \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0430\xBB. \u0418\u0437\u043D\u0430\u0447\u0430\u043B\u044C\u043D\u043E \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u043E." },
   { v: 67, k: /сценари|ночь/, n: "\u0421\u0432\u043E\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438", t: "\u0421\u0432\u043E\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438 \u043E\u0434\u043D\u043E\u0439 \u0444\u0440\u0430\u0437\u043E\u0439. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u043A\u043E\u0433\u0434\u0430 \u0433\u043E\u0432\u043E\u0440\u044E \u043D\u043E\u0447\u044C \u2014 \u044F\u0440\u043A\u043E\u0441\u0442\u044C 1, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A, \u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439\xBB. \u041F\u043E\u0442\u043E\u043C \u043F\u0440\u043E\u0441\u0442\u043E \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u043D\u043E\u0447\u044C\xBB \u0438\u043B\u0438 \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043D\u043E\u0447\u044C\xBB \u2014 \u0438 \u044F \u0432\u0441\u0451 \u0441\u0434\u0435\u043B\u0430\u044E. \xAB\u041A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438\xBB \u2014 \u043F\u0435\u0440\u0435\u0447\u0438\u0441\u043B\u044E. \xAB\u0423\u0434\u0430\u043B\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u043D\u043E\u0447\u044C\xBB \u2014 \u0443\u0434\u0430\u043B\u044E." },
-  { v: 67, k: /утро|утрен|сводк/, n: "\u0414\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E", t: "\u0414\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0434\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E\xBB. \u042F \u043D\u0430\u0437\u043E\u0432\u0443 \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0443, \u0437\u0430\u0440\u044F\u0434, \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438 \u0438 \u043D\u043E\u0432\u044B\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F." },
   { v: 67, k: /компас|север|таймер|дуг/, n: "\u041A\u043E\u043C\u043F\u0430\u0441 \u0438 \u0434\u0443\u0433\u0430 \u0442\u0430\u0439\u043C\u0435\u0440\u0430", t: "\u041D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u043A\u043E\u043C\u043F\u0430\u0441 \u0438 \u0434\u0443\u0433\u0430 \u0442\u0430\u0439\u043C\u0435\u0440\u0430. \u0412 \u0432\u0438\u0434\u0435 \xAB\u041A\u043E\u043C\u043F\u0430\u0441\xBB \u0441\u0442\u0440\u0435\u043B\u043A\u0430 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442 \u043D\u0430 \u0441\u0435\u0432\u0435\u0440. \u0415\u0441\u043B\u0438 \u0438\u0434\u0451\u0442 \u0442\u0430\u0439\u043C\u0435\u0440, \u043F\u043E \u043A\u0440\u0430\u044E \u044D\u043A\u0440\u0430\u043D\u0430 \u0432\u0438\u0434\u043D\u0430 \u0434\u0443\u0433\u0430 \u2014 \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C." },
   { v: 66, k: /волн|рябь/, n: "\u0412\u043E\u043B\u043D\u044B \u0433\u043E\u043B\u043E\u0441\u0430", t: "\u0412\u043E\u043B\u043D\u044B \u0432\u043E\u043A\u0440\u0443\u0433 \u043A\u043D\u043E\u043F\u043A\u0438 \u043F\u043E\u044F\u0432\u043B\u044F\u044E\u0442\u0441\u044F, \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u0433\u0434\u0430 \u0432\u044B \u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435. \u0421\u0442\u0430\u0440\u044B\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0438\u043A\u043E\u0433\u0434\u0430 \u043D\u0435 \u0441\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u044E\u0442 \u0441\u0430\u043C\u0438." },
   { v: 65, k: /нескольк|сразу|вместе/, n: "\u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043C\u0430\u043D\u0434 \u0441\u0440\u0430\u0437\u0443", t: "\u041D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043C\u0430\u043D\u0434 \u0432 \u043E\u0434\u043D\u043E\u0439 \u0444\u0440\u0430\u0437\u0435. \u0421\u043A\u0430\u0436\u0438\u0442\u0435, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440: \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439 \u0438 \u0431\u043B\u044E\u0442\u0443\u0437, \u044F\u0440\u043A\u043E\u0441\u0442\u044C 5\xBB. \u0412\u044B\u043F\u043E\u043B\u043D\u044E \u0432\u0441\u0451 \u043F\u043E \u043E\u0447\u0435\u0440\u0435\u0434\u0438." },
@@ -9186,6 +9267,7 @@ function helpCalls(t) {
 }
 function localCalls67(t, raw, p) {
   if (p && p.type === "scen") return [{ name: "_scen", args: { text: raw } }];
+  if (p && p.type === "rename") return [{ name: "_rename", args: { text: raw } }];
   if (p && p.type === "dlclean") {
     if (SC_YES.test(t)) return [{ name: "_dl", args: { yes: true } }];
     if (SC_NO.test(t)) return [{ name: "_dl", args: { yes: false } }];
@@ -9222,7 +9304,17 @@ function localCalls67(t, raw, p) {
     if (tr) return [{ name: "mode_switch", args: { what: "translator", on: true, lang1: tr[0], lang2: tr[1] } }];
   }
   if (/^(включи |запусти |открой |режим |давай |будь )*(переводчик[а-я]*|режим[а-я]* перевод[а-я]*|переводи[а-я]*( с казахского| на казахский| с русского| на русский)*|казахский переводчик|синхронный перевод|перевод (с|на) казахск[а-я]*)$/.test(t)) return [{ name: "mode_switch", args: { what: "translator", on: true } }];
-  if (/^(эхо )?(доброе утро|с добрым утром|утренняя сводка|сводка на утро|утро доброе|доброго утра)( эхо)?$/.test(t)) return [{ name: "good_morning", args: {} }];
+  if (/^(эхо )?(дай |сделай |скажи |озвучь |краткая |короткая |общая )?(сводк[аиу]|доклад|отчет|статус|обстановк[аиу])( обстановки| по часам| пожалуйста)?( эхо)?$/.test(t) || /^(эхо )?(доложи|доложи обстановку|докладывай|что по статусу|какой статус|статус часов)( эхо)?$/.test(t)) return [{ name: "good_morning", args: {} }];
+  if (/(сколько|какой|какая|скажи|покажи|проверь|объ[её]м)[а-я]* .*(памят|места|хранилищ)|^(память|свободное место|сколько места|сколько памяти)$|(свободн|занят|осталось)[а-я]* (памят|места)/.test(t) && !/(запомни|напомни|заметк)/.test(t)) return [{ name: "memory_info", args: {} }];
+  if (/^(как тебя зовут|как твое имя|как твоё имя|кто ты|твое имя|твоё имя)$/.test(t)) return [{ name: "assistant_name", args: { ask: true } }];
+  if (/^(верни|вернуть|поставь) (свое |своё |старое |прежнее |обычное )?имя( обратно| эхо)?$|^(снова |опять )?будь эхо$|^(тебя )?(снова |опять )?зовут эхо$/.test(t)) return [{ name: "assistant_name", args: { name: "\u042D\u0445\u043E" } }];
+  {
+    const m = String(raw).trim().match(/^(?:эхо[,\s]+)?(?:тебя (?:теперь |отныне )?(?:зовут|будут звать)|теперь тебя зовут|теперь твое имя|теперь твоё имя|(?:поменяй|смени|измени|сменить|поменять|поменяем|давай поменяем) (?:своё |свое |твоё |твое |тебе )?имя(?: на)?|назови себя|называй себя|отзывайся на имя|я буду (?:звать|называть) тебя|я буду тебя (?:звать|называть)|отныне ты|твое новое имя|твоё новое имя)\s*[—–:-]?\s*(.*)$/i);
+    if (m) {
+      const nm = m[1].replace(/[«»"“”„'.!?,]/g, "").trim();
+      return [{ name: "assistant_name", args: nm && nm.split(/\s+/).length <= 2 ? { name: nm } : {} }];
+    }
+  }
   if (/(какие|список|мои|перечисли|покажи|назови)[а-я]* (у меня )?(есть )?сценари/.test(t) || /^сценарии$/.test(t)) return [{ name: "scenario", args: { action: "list" } }];
   {
     const m = t.match(/^(?:удали|убери|сотри|забудь|отмени)[а-я]* сценари[йяю] (.+)$/);
@@ -9246,6 +9338,34 @@ function localCalls67(t, raw, p) {
 }
 function tools67(c, a, out, res) {
   if (c.name === "good_morning") return true;
+  if (c.name === "memory_info") {
+    out.push(memText());
+    return true;
+  }
+  if (c.name === "assistant_name") {
+    if (a.ask && !a.name) {
+      out.push("\u041C\u0435\u043D\u044F \u0437\u043E\u0432\u0443\u0442 " + NAME() + ".");
+      return true;
+    }
+    if (!a.name) {
+      setPending({ type: "rename" });
+      out.push("\u041A\u0430\u043A \u043C\u0435\u043D\u044F \u043D\u0430\u0437\u0432\u0430\u0442\u044C? \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F.");
+      res.listen = true;
+      return true;
+    }
+    if (!renameTo(a.name, out)) res.listen = true;
+    return true;
+  }
+  if (c.name === "_rename") {
+    if (SC_NO.test(normName(a.text || ""))) {
+      setPending(null);
+      out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u0438\u043C\u044F \u043E\u0441\u0442\u0430\u0432\u043B\u044F\u044E: " + NAME() + ".");
+      return true;
+    }
+    setPending(null);
+    if (!renameTo(String(a.text || "").replace(/^(?:назови|зови|пусть будет|давай|имя|тебя зовут|меня зовут)\s+/i, ""), out)) res.listen = true;
+    return true;
+  }
   if (c.name === "_scen" || c.name === "scenario_answer") {
     const p = pendingNow();
     if (p && p.type === "dlclean") {
@@ -9317,8 +9437,10 @@ function tools67(c, a, out, res) {
       st = APP.lockState();
     } catch (e) {
     }
-    if (st === "none") {
-      out.push("\u0427\u0442\u043E\u0431\u044B \u044F \u0433\u0430\u0441\u0438\u043B \u044D\u043A\u0440\u0430\u043D, \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u044D\u0442\u043E: \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB. \u041F\u043E\u0442\u043E\u043C \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437: \u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438.");
+    const asked = +localStorage.getItem("gw_admin_asked") || 0;
+    if (st === "none" && asked < 3) {
+      localStorage.setItem("gw_admin_asked", asked + 1);
+      out.push("\u0427\u0442\u043E\u0431\u044B \u044F \u0433\u0430\u0441\u0438\u043B\u0430 \u044D\u043A\u0440\u0430\u043D, \u043E\u0434\u0438\u043D \u0440\u0430\u0437 \u0440\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 \u044D\u0442\u043E: \u043F\u0440\u043E\u043B\u0438\u0441\u0442\u0430\u0439\u0442\u0435 \u0432\u043D\u0438\u0437 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0410\u043A\u0442\u0438\u0432\u0438\u0440\u043E\u0432\u0430\u0442\u044C\xBB. \u041F\u043E\u0442\u043E\u043C \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437: \u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E\u0439 \u043D\u043E\u0447\u0438.");
       res.after = () => {
         try {
           APP.adminRequest();
@@ -9326,6 +9448,15 @@ function tools67(c, a, out, res) {
         }
       };
       return true;
+    }
+    let a11 = false;
+    try {
+      a11 = APP.a11yOn && APP.a11yOn();
+    } catch (e) {
+    }
+    if (!a11 && !localStorage.getItem("gw_night_a11y")) {
+      localStorage.setItem("gw_night_a11y", "1");
+      out.push("\u0427\u0442\u043E\u0431\u044B \u044F \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u043B\u0430 \u0432\u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0432 \u0441\u043F\u0435\u0446\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u044F\u0445 \u0441\u043B\u0443\u0436\u0431\u0443 \xAB\u042D\u0445\u043E \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB.");
     }
     if (window.TR && TR.on) trStop(true);
     convoOk = false;
@@ -9393,6 +9524,26 @@ function tools67(c, a, out, res) {
   }
   if (c.name === "scenario") {
     const act = a.action || "list";
+    {
+      const p = pendingNow();
+      if (p && p.type === "scen" && p.step === "confirm" && (act === "save" || act === "add")) {
+        const st = Array.isArray(a.steps) ? a.steps.join(", ") : String(a.steps || "");
+        const nk = scenKey(a.name || "");
+        const sp = st.trim() ? scenSteps(st) : { calls: [], ok: [] }, same = sp.ok.length && sp.ok.every((x) => p.ok.includes(x));
+        if (!st.trim() || SC_YES.test(normName(st)) || !sp.calls.length || act === "save" && (!nk || nk === p.name) && same) {
+          scenStore(p.name, p.calls, p.ok);
+          setPending(null);
+          out.push("\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u043B \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \xAB" + p.name + "\xBB. \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \xAB" + p.name + "\xBB \u2014 \u0438 \u044F \u0432\u0441\u0451 \u0441\u0434\u0435\u043B\u0430\u044E.");
+          return true;
+        }
+        if (act === "save" && !same && nk === p.name && sp.ok.some((x) => p.ok.includes(x))) {
+          scenPropose(p.name, st, out, res);
+          return true;
+        }
+        scenPropose(p.name, sp.ok.filter((x) => !p.ok.includes(x)).join(", "), out, res, p.calls, p.ok);
+        return true;
+      }
+    }
     if (act === "list") {
       const l = scenAll();
       out.push(l.length ? "\u0412\u0430\u0448\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0438: " + l.map((x) => "\xAB" + x.name + "\xBB \u2014 " + x.steps).join("; ") + "." : "\u0421\u0446\u0435\u043D\u0430\u0440\u0438\u0435\u0432 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \u0441\u043E\u0437\u0434\u0430\u0439 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439 \u2014 \u0438 \u044F \u0441\u043F\u0440\u043E\u0448\u0443 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0438 \u043A\u043E\u043C\u0430\u043D\u0434\u044B.");
@@ -9433,33 +9584,87 @@ function tools67(c, a, out, res) {
   return false;
 }
 async function morningText() {
-  const h = (/* @__PURE__ */ new Date()).getHours();
-  const parts = [h >= 4 && h < 12 ? "\u0414\u043E\u0431\u0440\u043E\u0435 \u0443\u0442\u0440\u043E!" : h >= 12 && h < 17 ? "\u0414\u043E\u0431\u0440\u044B\u0439 \u0434\u0435\u043D\u044C!" : h >= 17 && h < 23 ? "\u0414\u043E\u0431\u0440\u044B\u0439 \u0432\u0435\u0447\u0435\u0440!" : "\u0414\u043E\u0431\u0440\u043E\u0439 \u043D\u043E\u0447\u0438!", timeSpeech()];
+  const parts = [timeSpeech()];
+  const b = battRead();
+  if (b && b.p >= 0) parts.push("\u0417\u0430\u0440\u044F\u0434 " + pctWord(b.p) + (b.c ? ", \u0437\u0430\u0440\u044F\u0436\u0430\u0435\u0442\u0441\u044F." : "."));
+  parts.push(netText());
   if (!seemsOffline()) {
     try {
-      const w = await Promise.race([weatherText({ now: true }), sleep(5e3).then(() => "")]);
-      if (w) parts.push(w);
+      const w = await Promise.race([weatherText({ now: true }), sleep(4e3).then(() => "")]);
+      if (w) parts.splice(1, 0, w);
     } catch (e) {
     }
   }
-  const b = battRead();
-  if (b && b.p >= 0) parts.push("\u0417\u0430\u0440\u044F\u0434 " + pctWord(b.p) + (b.c ? ", \u0437\u0430\u0440\u044F\u0436\u0430\u0435\u0442\u0441\u044F." : "."));
-  const day = Date.now() + 24 * 36e5, list = activeTimers().filter((x) => x.at < day);
-  const al = list.filter((x) => x.kind === "alarm"), rm = list.filter((x) => x.kind === "reminder"), tm = list.filter((x) => x.kind === "timer");
-  const at = [...new Set(al.map((x) => fmtClock(x.at)))];
-  parts.push(at.length ? (at.length === 1 ? "\u0411\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A \u043D\u0430 " : "\u0411\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u0438 \u043D\u0430 ") + at.join(", ") + "." : "\u0411\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u043E\u0432 \u043D\u0435\u0442.");
-  if (rm.length) parts.push((rm.length === 1 ? "\u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u0435 " : "\u041D\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F: ") + rm.slice(0, 4).map((x) => whenText(x.at, true) + " \u2014 " + x.text).join("; ") + ".");
-  if (tm.length) parts.push("\u0422\u0430\u0439\u043C\u0435\u0440: \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C " + fmtDur((tm[0].at - Date.now()) / 1e3) + ".");
-  let ib = null;
+  return parts.filter(Boolean).join(" ");
+}
+function netText() {
+  let n = null;
   try {
-    if (APP && APP.inbox && APP.inboxReady && APP.inboxReady()) ib = inboxChats("all");
+    if (APP && APP.netInfo) n = JSON.parse(APP.netInfo());
   } catch (e) {
   }
-  if (ib) {
-    const n = ib.reduce((s0, x) => s0 + x.msgs.length, 0);
-    parts.push(n ? "\u041D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 " + n + " \u2014 \u043E\u0442: " + ib.slice(0, 4).map((x) => x.chat).join(", ") + (ib.length > 4 ? " \u0438 \u0434\u0440\u0443\u0433\u0438\u0445" : "") + ". \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB, \u0435\u0441\u043B\u0438 \u043D\u0443\u0436\u043D\u043E." : "\u041D\u043E\u0432\u044B\u0445 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439 \u043D\u0435\u0442.");
+  if (!n) return navigator.onLine ? "\u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0435\u0441\u0442\u044C." : "\u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u043D\u0435\u0442.";
+  const inet = n.internet ? "\u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0435\u0441\u0442\u044C" : "\u043D\u043E \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u043D\u0435\u0442";
+  const LV = ["\u043E\u0447\u0435\u043D\u044C \u0441\u043B\u0430\u0431\u044B\u0439", "\u0441\u043B\u0430\u0431\u044B\u0439", "\u0441\u0440\u0435\u0434\u043D\u0438\u0439", "\u0445\u043E\u0440\u043E\u0448\u0438\u0439", "\u043E\u0442\u043B\u0438\u0447\u043D\u044B\u0439"];
+  if (n.type === "wifi") return "\u0421\u0432\u044F\u0437\u044C: \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D Wi-Fi" + (n.ssid ? " \xAB" + n.ssid + "\xBB" : "") + (n.level >= 0 && n.level < 5 ? ", \u0441\u0438\u0433\u043D\u0430\u043B " + LV[n.level] : "") + ", " + inet + ".";
+  if (n.type === "cell") return "\u0421\u0432\u044F\u0437\u044C: \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442" + (n.gen ? " " + n.gen : "") + (n.op ? ", " + n.op : "") + ", " + inet + "." + (n.wifiOn ? " Wi-Fi \u0432\u043A\u043B\u044E\u0447\u0451\u043D, \u043D\u043E \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D." : "");
+  if (n.type === "other") return "\u0421\u0432\u044F\u0437\u044C: \u0441\u0435\u0442\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0430, " + inet + ".";
+  return "\u0421\u0432\u044F\u0437\u0438 \u043D\u0435\u0442: \u043D\u0438 Wi-Fi, \u043D\u0438 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430." + (n.wifiOn === false ? " Wi-Fi \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D." : n.wifiOn ? " Wi-Fi \u0432\u043A\u043B\u044E\u0447\u0451\u043D, \u043D\u043E \u043D\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D." : "") + (n.sim === false ? " SIM-\u043A\u0430\u0440\u0442\u044B \u043D\u0435\u0442." : "");
+}
+function gbText(bytes) {
+  const g = bytes / 1073741824;
+  if (g < 1) {
+    const m = Math.round(bytes / 1048576);
+    return m + " " + plural(m, "\u043C\u0435\u0433\u0430\u0431\u0430\u0439\u0442", "\u043C\u0435\u0433\u0430\u0431\u0430\u0439\u0442\u0430", "\u043C\u0435\u0433\u0430\u0431\u0430\u0439\u0442");
   }
-  return parts.filter(Boolean).join(" ");
+  const r = g < 10 ? Math.round(g * 10) / 10 : Math.round(g);
+  return String(r).replace(".", ",") + " " + (Number.isInteger(r) ? plural(r, "\u0433\u0438\u0433\u0430\u0431\u0430\u0439\u0442", "\u0433\u0438\u0433\u0430\u0431\u0430\u0439\u0442\u0430", "\u0433\u0438\u0433\u0430\u0431\u0430\u0439\u0442") : "\u0433\u0438\u0433\u0430\u0431\u0430\u0439\u0442\u0430");
+}
+function memText() {
+  let m = null;
+  try {
+    if (APP && APP.memInfo) m = JSON.parse(APP.memInfo());
+  } catch (e) {
+  }
+  if (!m || !m.total) return "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438 \u044F \u043C\u043E\u0433\u0443 \u0443\u0437\u043D\u0430\u0442\u044C \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.";
+  const pct = Math.round(m.free / m.total * 100);
+  let t = "\u041F\u0430\u043C\u044F\u0442\u044C: \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E " + gbText(m.free) + " \u0438\u0437 " + gbText(m.total) + ", \u044D\u0442\u043E " + pctWord(pct) + ".";
+  if (pct < 10) t += " \u041C\u0435\u0441\u0442\u0430 \u043C\u0430\u043B\u043E \u2014 \u0441\u043A\u0430\u0436\u0438\u0442\u0435 \xAB\u0443\u0434\u0430\u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B\xBB.";
+  if (m.sd) t += " \u041A\u0430\u0440\u0442\u0430 \u043F\u0430\u043C\u044F\u0442\u0438: \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E " + gbText(m.sdFree) + " \u0438\u0437 " + gbText(m.sd) + ".";
+  if (m.ram) t += " \u041E\u043F\u0435\u0440\u0430\u0442\u0438\u0432\u043D\u0430\u044F: \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E " + gbText(m.ramFree) + " \u0438\u0437 " + gbText(m.ram) + ".";
+  return t;
+}
+function renameTo(raw, out) {
+  const nm = String(raw || "").replace(/[«»"“”„'.!?,]/g, "").trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+  if (!nm || nm.length < 2 || /^(да|нет|не|ты|я|он|она|меня|себя|это|так)$/i.test(nm)) {
+    setPending({ type: "rename" });
+    out.push("\u041A\u0430\u043A \u043C\u0435\u043D\u044F \u043D\u0430\u0437\u0432\u0430\u0442\u044C? \u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F.");
+    return false;
+  }
+  const prev = NAME();
+  S.name = nm === "\u042D\u0445\u043E" ? "" : nm;
+  saveSettings();
+  let r = "";
+  try {
+    if (APP && APP.wakeName) r = APP.wakeName(nm.toLowerCase());
+  } catch (e) {
+  }
+  if (r.startsWith("unknown")) {
+    try {
+      APP.wakeName(prev.toLowerCase());
+    } catch (e) {
+    }
+  }
+  if (nm === "\u042D\u0445\u043E") out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u043C\u0435\u043D\u044F \u0441\u043D\u043E\u0432\u0430 \u0437\u043E\u0432\u0443\u0442 \u042D\u0445\u043E.");
+  else out.push("\u0425\u043E\u0440\u043E\u0448\u043E, \u0442\u0435\u043F\u0435\u0440\u044C \u043C\u0435\u043D\u044F \u0437\u043E\u0432\u0443\u0442 " + nm + ".");
+  let wk = false;
+  try {
+    wk = APP && APP.wakeOn && APP.wakeOn();
+  } catch (e) {
+  }
+  if (r.startsWith("unknown")) out.push("\u041D\u043E \u043E\u0444\u043B\u0430\u0439\u043D-\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u043D\u0430\u0435\u0442 \u0441\u043B\u043E\u0432\u0430 \xAB" + r.slice(8) + "\xBB, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043E\u0442\u043A\u043B\u0438\u043A\u0430\u0442\u044C\u0441\u044F \u044F \u0431\u0443\u0434\u0443 \u043D\u0430 \xAB" + prev + "\xBB. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0438\u043C\u044F \u043F\u043E\u043F\u0440\u043E\u0449\u0435.");
+  else if (r === "ok" || r === "novosk") out.push(wk ? "\u0422\u0435\u043F\u0435\u0440\u044C \u0437\u043E\u0432\u0438\u0442\u0435 \u043C\u0435\u043D\u044F: \xAB" + nm + "\xBB." : "\u0427\u0442\u043E\u0431\u044B \u044F \u043E\u0442\u043A\u043B\u0438\u043A\u0430\u043B\u0430\u0441\u044C \u043D\u0430 \u0438\u043C\u044F \u0431\u0435\u0437 \u043D\u0430\u0436\u0430\u0442\u0438\u044F, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438.");
+  return true;
 }
 const TR_LANG = {
   // код: название (именительный), «на …», корни слов для распознавания команды
@@ -9675,8 +9880,24 @@ async function ask(wavBytes, mime, opts) {
   const t0 = performance.now();
   let tText = 0, tSound = 0, geminiDone = false, voskP = null, voskRes = null;
   livePrewarm();
-  if (mime === "audio/wav" && APP && voskReady() && !opts.image && (!pendingNow() || /^(confirmCall|edit|review|msg|inbox|scen|dlclean)$/.test(pending.type))) {
+  if (mime === "audio/wav" && APP && voskReady() && !opts.image && (!pendingNow() || /^(confirmCall|edit|review|msg|inbox|scen|dlclean|rename)$/.test(pending.type))) {
     voskP = voskText(wavBytes);
+    if (pendingNow() && /^(scen|dlclean|rename)$/.test(pending.type)) {
+      const v = await Promise.race([voskP, sleep(6e3).then(() => null)]);
+      if (v && !v.err && String(v.text || "").trim() && !isEcho(v.text) && job === ac) {
+        let lc = null;
+        try {
+          lc = localCalls(v.text);
+        } catch (e) {
+        }
+        if (lc && lc.length) {
+          job = null;
+          lastQuestion = v.text + " (\u0434\u0438\u0430\u043B\u043E\u0433)";
+          lastTiming = "\u043E\u0442\u0432\u0435\u0442 \u0432 \u0434\u0438\u0430\u043B\u043E\u0433\u0435 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u0437\u0430 " + ((performance.now() - t0) / 1e3).toFixed(1) + " \u0441";
+          return handleCalls(lc, v.text);
+        }
+      }
+    }
     voskP.then((v) => {
       voskRes = v;
       if (geminiDone || ac.signal.aborted || job !== ac) return;
@@ -10368,10 +10589,22 @@ async function downloadApk(textEl) {
     } catch (e) {
     }
   }
+  const ib = $("instBtn");
   if (!url) {
     textEl.textContent = "\u0424\u0430\u0439\u043B \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D. \u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435 gemini-watch.apk \u043D\u0430 GitHub \u0440\u044F\u0434\u043E\u043C \u0441 index.html";
+    ib.classList.remove("go", "done");
+    ib.classList.add("err");
+    setTimeout(() => ib.classList.remove("err"), 2500);
+    vibrate([80, 60, 80]);
     return false;
   }
+  ib.classList.remove("err");
+  ib.classList.add("go");
+  setTimeout(() => {
+    ib.classList.remove("go");
+    ib.classList.add("done");
+  }, 900);
+  setTimeout(() => ib.classList.remove("done"), 9e3);
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
