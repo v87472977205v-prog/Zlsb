@@ -270,7 +270,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v64</span></h2>
+    <h2>Настройки <span class="ver">v65</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -466,7 +466,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "64";
+const APP_VERSION = "65";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -538,6 +538,10 @@ const ICONS = { star: '<svg viewBox="0 0 24 24"><defs><linearGradient id="sg" x1
 const STATE_ICON = { idle: "star", error: "star", listening: "star", thinking: "star", speaking: "star" };
 let state = "idle";
 function setState(s, text) {
+  if (s !== state) {
+    if (s === "listening") vibrate(35);
+    else if (s === "thinking" && state === "listening") vibrate([25, 70, 25]);
+  }
   if (state !== s || !icon.innerHTML) {
     state = s;
     document.body.className = s;
@@ -1050,37 +1054,53 @@ function drawRadar(t, dt, st, L, C) {
     g.fill();
   }
   const r0 = R * 0.6;
-  if (st === "listening") {
-    ring(r0, C[0], 0.35 + L * 0.6, W * (4e-3 + L * 0.01));
-    V.cr = V.cr || [];
-    if (L > 0.1 && t - (V.crt || 0) > 0.25) {
-      V.cr.push(t);
-      V.crt = t;
-    }
-    V.cr = V.cr.filter((b) => t - b < 1.2);
-    for (const b of V.cr) {
-      const k = (t - b) / 1.2;
-      ring(R * (0.12 + k * 0.48), C[2], (1 - k) * 0.6, W * 4e-3);
-    }
-  } else if (st === "thinking") {
-    for (let q = 0; q < 3; q++) {
-      const a0 = t * 2.4 + q * TAU / 3;
-      for (let j = 0; j < 14; j++) {
-        const [x, y] = P(R * 0.9, a0 - j * 0.045);
-        g.beginPath();
-        g.arc(x, y, W * (0.012 - j * 7e-4), 0, TAU);
-        g.fillStyle = rgba(j ? C[0] : C[2], (1 - j / 14) * 0.95);
-        g.fill();
-      }
-    }
-    for (let sgm = 0; sgm < 12; sgm++) {
-      const a = -t * 1.3 + sgm * TAU / 12, on = 0.5 + 0.5 * Math.sin(t * 5 - sgm * 0.8);
+  const band = (a0, span, lw, col, alpha, n) => {
+    for (let j = 0; j < n; j++) {
+      const k = j / n, aa = a0 - span * k;
       g.beginPath();
-      g.arc(c, c, r0, a, a + TAU / 12 * 0.6);
-      g.strokeStyle = rgba(C[0], 0.25 + 0.7 * on);
-      g.lineWidth = W * 8e-3;
+      g.arc(c, c, R * 0.9, aa - span / n - 0.01, aa);
+      g.strokeStyle = rgba(col, alpha * (1 - k) * (1 - k));
+      g.lineWidth = lw * (1 - k * 0.6);
       g.stroke();
     }
+  };
+  if (st === "listening") {
+    V.lb = (V.lb || 0) + dt * (2.4 + L * 2);
+    const lw = W * (0.014 + L * 0.022);
+    g.lineCap = "round";
+    band(V.lb, 2.1, lw * 2.6, C[0], 0.16, 18);
+    band(V.lb, 2.1, lw, C[0], 0.95, 36);
+    band(V.lb + Math.PI, 0.9, lw * 0.55, C[2], 0.45, 16);
+    g.lineCap = "butt";
+    const [hx, hy] = P(R * 0.9, V.lb);
+    g.beginPath();
+    g.arc(hx, hy, lw * 0.75, 0, TAU);
+    g.fillStyle = rgba(C[2], 1);
+    g.fill();
+    ring(r0, C[0], 0.18 + L * 0.5, W * (3e-3 + L * 6e-3));
+  } else if (st === "thinking") {
+    const sp = t * 0.75, cyc = Math.floor(sp), ph = sp - cyc;
+    const ease = (x) => {
+      x = Math.max(0, Math.min(1, x));
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    };
+    const base = cyc * TAU * 0.78 + t * 1.1;
+    const head = base + TAU * 0.78 * ease(ph / 0.6), tail = base + TAU * 0.78 * ease((ph - 0.4) / 0.6);
+    g.lineCap = "round";
+    g.beginPath();
+    g.arc(c, c, R * 0.9, tail - 0.04, head + 0.04);
+    g.strokeStyle = rgba(C[0], 0.18);
+    g.lineWidth = W * 0.04;
+    g.stroke();
+    g.beginPath();
+    g.arc(c, c, R * 0.9, tail, head + 1e-3);
+    g.strokeStyle = rgba(C[0], 1);
+    g.lineWidth = W * 0.014;
+    g.stroke();
+    g.lineCap = "butt";
+    const br = 0.5 + 0.5 * Math.sin(t * 2.4);
+    ring(r0, C[0], 0.12 + 0.25 * br, W * 3e-3);
+    ring(r0 * (0.94 + 0.06 * br), C[2], 0.08 + 0.12 * br, W * 2e-3);
   } else if (st === "speaking") {
     for (let q = 0; q < 2; q++) {
       g.beginPath();
@@ -1106,7 +1126,7 @@ function drawRadar(t, dt, st, L, C) {
   }
   let na;
   if (st === "thinking") {
-    V.na = (V.na || 0) + dt * (3.2 + 2 * Math.sin(t * 1.7));
+    V.na = (V.na || 0) + dt * (1.6 + 0.9 * Math.sin(t * 1.2));
     na = V.na;
   } else {
     const tgt = hd - Math.PI / 2 + (st === "error" ? 0.25 * Math.sin(t * 22) : st === "listening" ? L * 0.12 * Math.sin(t * 11) : 0.05 * Math.sin(t * 0.9));
@@ -1140,7 +1160,7 @@ function drawRadar(t, dt, st, L, C) {
     g.lineWidth = W * 3e-3;
     g.stroke();
   };
-  if (st === "thinking") for (let j = 4; j >= 1; j--) needle(na - j * 0.16, 0.1 * (5 - j) / 4);
+  if (st === "thinking") for (let j = 3; j >= 1; j--) needle(na - j * 0.12, 0.07 * (4 - j) / 3);
   const glow = R * (0.36 + (st === "speaking" ? L * 0.1 : st === "listening" ? L * 0.08 : 0));
   gr = g.createRadialGradient(c, c, 0, c, c, glow);
   gr.addColorStop(0, rgba(C[0], 0.28));
@@ -6326,7 +6346,58 @@ function timeArg(t) {
   if (p === "\u043D\u043E\u0447\u0438" && hh === 12) hh = 0;
   return hh + ":" + (m[2] || "00");
 }
+const MULTI_VERB = /^(включи|выключи|отключи|выруби|сделай|поставь|убавь|прибавь|открой|смени|поменяй|убери|верни)$/;
+const MULTI_KEY = /^(яркость|яркости|громкость|громкости|звук|вайфай|вай-фай|wi-fi|wifi|вайфай|блютуз|bluetooth|интернет|включи|выключи|отключи|сделай|поставь|смени|поменяй|убавь|прибавь|открой)$/i;
+function multiSplit(raw) {
+  const parts = String(raw || "").split(/\s*(?:[,;]|\.\s|\s(?:и|а также|а потом|потом|затем|ещё|еще|плюс)\s)\s*/i).filter((x) => x && x.trim());
+  const out = [];
+  for (const part of parts) {
+    const w = part.trim().split(/\s+/);
+    let cur = [];
+    for (const x of w) {
+      if (cur.length && MULTI_KEY.test(x) && !MULTI_VERB.test(cur[cur.length - 1].toLowerCase())) {
+        out.push(cur.join(" "));
+        cur = [];
+      }
+      cur.push(x);
+    }
+    if (cur.length) out.push(cur.join(" "));
+  }
+  return out;
+}
 function localCalls(text) {
+  const one = () => localCalls1(text), tt = String(text || "").trim();
+  if (pendingNow() || /^(отправ|напиш|пошли|послать|скинь|черкни|позвон|набер|звони|найди|запомни|сохрани|добавь|удали|напомни)/i.test(tt)) return one();
+  const segs = multiSplit(tt);
+  if (segs.length < 2 || segs.length > 6) return one();
+  const all = [];
+  let verb = "";
+  for (const sg of segs) {
+    let c = null;
+    try {
+      c = localCalls1(sg);
+    } catch (e) {
+    }
+    if ((!c || !c.length) && verb) {
+      try {
+        c = localCalls1(verb + " " + sg);
+      } catch (e) {
+      }
+    }
+    if (!c || !c.length || !c.every((x) => FAST[x.name] || /^set_/.test(x.name))) return one();
+    all.push(...c);
+    const fw = normName(sg).split(" ")[0];
+    if (MULTI_VERB.test(fw)) verb = fw;
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return all.filter((x) => {
+    const k = x.name + JSON.stringify(x.args);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+function localCalls1(text) {
   text = spokenToDigits(text);
   const t = normName(text), tj = t.replace(/(\d) (?=\d)/g, "$1");
   const raw = String(text);
@@ -6385,7 +6456,7 @@ function localCalls(text) {
       else if (isVol && /^(включи|верни) (звук|громкост)/.test(t) && !nm) args.change = "unmute";
       else if (/(ярче|поярче|громче|погромче|прибав|увелич|добав|выше|повыс)/.test(t)) args.change = "up";
       else if (/(темнее|потемн|тише|потише|убав|уменьш|ниже|пониз|затемн)/.test(t)) args.change = "down";
-      if (args.change || nm || /^(какая|сколько|какой)/.test(t) || /^(яркость|громкость)$/.test(t)) return [{ name: "set_level", args }];
+      if (args.change || nm || /^(какая|сколько|какой)/.test(t) && (/(яркост|громкост)/.test(t) || t.split(" ").length <= 3) || /^(яркость|громкость)$/.test(t)) return [{ name: "set_level", args }];
     }
   }
   if (!/^(?:отправ|напиш|пошли|послать|скинь|черкни)/.test(t) && (/(какие|есть|прочитай|прочти|почитай|покажи|зачитай|читай|проверь|нов[а-яё]+|непрочитан|пришл|пришло|что пишут|кто писал|кто пишет)/.test(t) && /(сообщени|смс|переписк|ватсап|вотсап|вацап|телеграм|телеге|whats|telegram)/.test(t) || /^(кто (мне )?(писал|пишет|написал)|что (мне )?(пишут|пишет|написал|прислал))/.test(t))) {
@@ -6825,7 +6896,7 @@ const BACK_RE = /(верни|вернуть|вернём|верните|наза
 const FAST = { change_color: 1, tg_login: 1, tg_logout: 1, permissions_setup: 1, msg_confirm: 1, tg_scan: 1, power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
-  if (!t || t.split(/\s+/).length > 6) return null;
+  if (!t || t.split(/\s+/).length > (multiSplit(t).length > 1 ? 16 : 6)) return null;
   let c = [];
   try {
     c = localCalls(t);
@@ -7477,6 +7548,7 @@ function systemPrompt() {
     "\u2014 \xAB\u043A\u0430\u043A\u0438\u0435 \u0443 \u043C\u0435\u043D\u044F \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u044F\xBB, \xAB\u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u0432\u0430\u0442\u0441\u0430\u043F\xBB \u2192 read_messages (\u0434\u0430\u043B\u044C\u0448\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u2192 inbox_answer);",
     "\u2014 \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 7\xBB, \xAB\u0433\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C 5\xBB, \xAB\u0433\u0440\u043E\u043C\u0447\u0435\xBB, \xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0437\u0432\u0443\u043A\xBB \u2192 set_level (\u0447\u0438\u0441\u043B\u043E \u0434\u043E 10 \u2014 \u0434\u0435\u0441\u044F\u0442\u043A\u0438 \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u043E\u0432);",
     "\u2014 \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0440\u0435\u0436\u0438\u043C \u044D\u043D\u0435\u0440\u0433\u043E\u0441\u0431\u0435\u0440\u0435\u0436\u0435\u043D\u0438\u044F\xBB \u2192 power_saver;",
+    "\u2014 \u041D\u0415\u0421\u041A\u041E\u041B\u042C\u041A\u041E \u041A\u041E\u041C\u0410\u041D\u0414 \u0412 \u041E\u0414\u041D\u041E\u0419 \u0424\u0420\u0410\u0417\u0415 (\xAB\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439 \u0438 \u0431\u043B\u044E\u0442\u0443\u0437\xBB, \xAB\u044F\u0440\u043A\u043E\u0441\u0442\u044C 10 \u0437\u0432\u0443\u043A 50\xBB, \xAB\u0432\u043A\u043B\u044E\u0447\u0438 \u043C\u0443\u0437\u044B\u043A\u0443 \u0438 \u0441\u0434\u0435\u043B\u0430\u0439 \u0442\u0438\u0448\u0435\xBB) \u2014 \u0432\u044B\u0437\u043E\u0432\u0438 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0444\u0443\u043D\u043A\u0446\u0438\u0439 \u0441\u0440\u0430\u0437\u0443, \u043F\u043E \u043E\u0434\u043D\u043E\u0439 \u043D\u0430 \u043A\u0430\u0436\u0434\u0443\u044E \u043A\u043E\u043C\u0430\u043D\u0434\u0443, \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u0430\u044F;",
     "\u2014 \xAB\u043E\u0431\u0437\u043E\u0440 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\xBB, \xAB\u043E\u0431\u0437\u043E\u0440 \u0432\u0438\u0434\u043E\u0432\xBB \u2192 review; \xAB\u0432\u043A\u043B\u044E\u0447\u0438/\u0432\u044B\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439, \u0431\u043B\u044E\u0442\u0443\u0437, \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\xBB \u2192 toggle_radio (\u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 = \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435);",
     "\u2014 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\xBB, \xAB\u043A\u0430\u043A\u043E\u0439 \u0437\u0430\u0440\u044F\u0434\xBB, \xAB\u043A\u0430\u043A \u0434\u0435\u043B\u0430\xBB \u2192 device_status; \xAB\u0441\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB, \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432\xBB \u2192 list_contacts; \xAB\u0438\u0437\u043C\u0435\u043D\u0438 / \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u0443\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\xBB \u2192 edit_contact;",
     "\u2014 \xAB\u0441\u043C\u0435\u043D\u0438 \u0432\u0438\u0434\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0434\u0438\u0437\u0430\u0439\u043D\xBB \u2192 change_look; \xAB\u0432\u0435\u0440\u043D\u0438 \u0432\u0438\u0434 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0432\u0438\u0434\xBB \u2192 change_look \u0441 back=true; \xAB\u043F\u043E\u043C\u0435\u043D\u044F\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u0434\u0440\u0443\u0433\u043E\u0439 \u0433\u043E\u043B\u043E\u0441\xBB, \xAB\u043C\u0443\u0436\u0441\u043A\u043E\u0439/\u0436\u0435\u043D\u0441\u043A\u0438\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice; \xAB\u0432\u0435\u0440\u043D\u0438 \u0433\u043E\u043B\u043E\u0441 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\xBB, \xAB\u043F\u0440\u043E\u0448\u043B\u044B\u0439 \u0433\u043E\u043B\u043E\u0441\xBB \u2192 change_voice \u0441 back=true.",
