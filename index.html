@@ -252,7 +252,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v59</span></h2>
+    <h2>Настройки <span class="ver">v61</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -281,7 +281,7 @@
     <button id="sDone" class="primary big2">✓ Готово</button>
 
     <div class="sec">🎤 Микрофон</div>
-    <button id="sPerm" class="big">Разрешить микрофон</button>
+    <button id="sPerm" class="big">Разрешить всё</button>
     <div id="sPermNote" class="note"></div>
     <button id="sTune" class="primary">🔧 Автонастройка</button>
     <div id="sTuneNote" class="note"></div>
@@ -448,7 +448,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "59";
+const APP_VERSION = "61";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -1973,9 +1973,11 @@ function idbReq(mode, fn) {
 const vKey = (t) => S.voice + "|" + t;
 const vGet = (t) => idbReq("readonly", (s) => s.get(vKey(t)));
 const vPut = (t, b) => idbReq("readwrite", (s) => s.put(b, vKey(t)));
+const SPECIAL_PH = ["\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0441\u043B\u0443\u0436\u0431\u0443 \xABGemini \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430\u0437\u0430\u0434.", "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 Gemini \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F\u043C, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430\u0437\u0430\u0434.", "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 Gemini \u043C\u0435\u043D\u044F\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430\u0437\u0430\u0434.", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u044F \u0440\u0430\u0431\u043E\u0442\u0430\u043B \u0432 \u0444\u043E\u043D\u0435.", "\u0412\u0441\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u0432\u044B\u0434\u0430\u043D\u044B."];
 const MSG_PH = ["\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.", "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435.", "\u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?", "\u0427\u0435\u0440\u0435\u0437 WhatsApp \u0438\u043B\u0438 Telegram?", "\u0414\u0438\u043A\u0442\u0443\u0439\u0442\u0435 \u043E\u0442\u0432\u0435\u0442.", "\u0425\u043E\u0440\u043E\u0448\u043E, \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E.", "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C. \u041D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E."];
 const OFFLINE_PH = [
   ...MSG_PH,
+  ...SPECIAL_PH,
   "\u041E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443: \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430?",
   "\u0421\u043A\u0430\u0436\u0438\u0442\u0435: Spotify \u0438\u043B\u0438 \u043F\u043B\u0435\u0435\u0440.",
   "\u041D\u0435 \u043D\u0430\u0448\u0451\u043B Spotify \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.",
@@ -2702,6 +2704,14 @@ function msgConfirmText(p) {
   return (p.reply ? "\u041E\u0442\u0432\u0435\u0442\u0438\u0442\u044C " : "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C ") + (p.chosen && !p.reply ? "\u0432 " + MSG_APP[p.app] + " \u2014 \xAB" + p.chosen + "\xBB: " : dativeName(p.to.name) + " \u0432 " + MSG_APP[p.app] + ": ") + p.text + (/[.!?…]$/.test(p.text) ? "" : ".") + (first ? " \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?" : " \u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?");
 }
 const TGC_KEY = "gw_tg_titles";
+const TGN_KEY = "gw_chatnames";
+function chatNames() {
+  try {
+    return JSON.parse(localStorage.getItem(TGN_KEY) || "{}");
+  } catch (e) {
+    return {};
+  }
+}
 function tgCached() {
   try {
     return JSON.parse(localStorage.getItem(TGC_KEY) || "{}").t || [];
@@ -2732,8 +2742,26 @@ function tgTitles() {
   }
   return [...s];
 }
+function tgGoodTitle(x) {
+  return x.length >= 2 && x.length <= 60 && !/^(сохраненные сообщения|saved messages|поиск|search|контакты|contacts|все чаты|home|thumbnail)$/i.test(x) && !/^[\d\s:.,\/-]+$/.test(x);
+}
+(function tgMigrate60() {
+  if (localStorage.getItem("gw_mig60")) return;
+  localStorage.setItem("gw_mig60", "1");
+  try {
+    const t = tgCached().filter(tgGoodTitle);
+    localStorage.setItem(TGC_KEY, JSON.stringify({ t, at: Date.now() }));
+  } catch (e) {
+  }
+  try {
+    const m = chatNames();
+    for (const k of Object.keys(m)) if (k.startsWith("telegram:")) delete m[k];
+    localStorage.setItem(TGN_KEY, JSON.stringify(m));
+  } catch (e) {
+  }
+})();
 function tgSave(list, replace) {
-  const clean = (list || []).map((x) => String(x || "").trim()).filter((x) => x.length >= 2 && x.length <= 60 && !/^(сохраненные сообщения|saved messages|поиск|search|контакты|contacts|все чаты|home)$/i.test(x));
+  const clean = (list || []).map((x) => String(x || "").trim()).filter(tgGoodTitle);
   const cur = replace ? [] : tgCached(), set = new Set(cur);
   clean.forEach((x) => set.add(x));
   const arr = [...set].slice(-800);
@@ -2767,18 +2795,50 @@ function tgMatch(q, titles) {
     return { t, s };
   }).filter((x) => x && x.s <= 1.2).sort((a, b) => a.s - b.s || a.t.length - b.t.length);
 }
-function tgResolve(p) {
+function tgResolve(p, titles) {
   const heard = String(p.to.heard || p.to.name || "");
   const mem = chatNames()[chatKey(p)];
-  if (mem) return { exact: mem };
-  const m = tgMatch(heard);
+  if (mem) return { exact: mem, sure: true };
+  const m = tgMatch(heard, titles);
   if (!m.length) return {};
-  const strong = m.filter((x) => x.s <= 0.35);
-  if (strong.length === 1 || strong.length > 1 && strong[0].s === 0 && strong[1].s > 0) return { exact: strong[0].t };
+  const zero = m.filter((x) => x.s === 0), close = m.filter((x) => x.s <= 0.35);
+  if (zero.length === 1 && close.length === 1) return { exact: zero[0].t, sure: true };
   const near = m.filter((x) => x.s <= 0.8);
-  if (near.length === 1) return { exact: near[0].t };
-  if (near.length > 1) return { choices: near.slice(0, 5).map((x) => x.t) };
+  if (near.length) return { choices: near.slice(0, 5).map((x) => x.t) };
   return {};
+}
+const MSG_PRON = /^(ему|кому|тому|моему|твоему|своему|нему|всему|этому|одному|никому|вашему|нашему|сему|чему)$/i;
+const MSG_SUR = /(ову|еву|ёву|ину|ыну|скому|цкому|ичу|овой|евой|иной|ской)$/i;
+function tgSplit(rest) {
+  const w = String(rest || "").replace(/^(?:для|контакту)\s+/i, "").split(/\s+/).filter(Boolean);
+  if (!w.length) return { nm: "", tx: "" };
+  const clean = (tx) => tx.replace(/^(?:что|чтобы)\s+/i, "");
+  const two = w.length >= 2 && !MSG_PRON.test(w[1]) && MSG_SUR.test(w[1]);
+  const def = { nm: w.slice(0, two ? 2 : 1).join(" "), tx: clean(w.slice(two ? 2 : 1).join(" ")) };
+  const titles = tgTitles();
+  if (!titles.length || w.length < 2) return def;
+  const sc = (nm) => {
+    const m = tgMatch(nm, titles)[0];
+    return m ? m.s : 9;
+  };
+  const cands = [
+    def,
+    { nm: w.slice(0, 2).join(" "), tx: clean(w.slice(2).join(" ")) },
+    { nm: w[0], tx: clean(w.slice(1).join(" ")) },
+    { nm: w[w.length - 1], tx: w.slice(0, -1).join(" ") },
+    ...w.length >= 3 ? [{ nm: w.slice(-2).join(" "), tx: w.slice(0, -2).join(" ") }] : []
+  ];
+  if (sc(def.nm) <= 0.35) return def;
+  let best = def, bs = sc(def.nm);
+  for (const c of cands) {
+    if (!c.tx && c !== def) continue;
+    const s = sc(c.nm) + (c.nm.split(" ").length > 1 ? 0.05 : 0);
+    if (s < bs - 0.2) {
+      best = c;
+      bs = s;
+    }
+  }
+  return bs <= 0.35 ? best : def;
 }
 function tgWarm(p) {
   if (p.app !== "telegram" || !APP || !APP.tgWarm) return;
@@ -2804,10 +2864,12 @@ function msgNext(p, out, res) {
   if (p.app === "telegram" && !p.chosen && !p.tgDone && !p.reply) {
     p.tgDone = true;
     const r = tgResolve(p);
-    if (r.exact) p.chosen = r.exact;
-    else if (r.choices && r.choices.length > 1) {
-      setPending(Object.assign(p, { step: "pickchat", options: r.choices, pre: true }));
-      out.push("\u0412 Telegram \u043F\u043E\u0445\u043E\u0436\u0438\u0435: " + r.choices.map((x, i) => i + 1 + " \u2014 " + x).join(", ") + ". \u041A\u043E\u043C\u0443?");
+    if (r.exact) {
+      p.chosen = r.exact;
+      p.sure = !!r.sure;
+    } else if (r.choices && r.choices.length) {
+      setPending(Object.assign(p, { step: "pickchat", options: r.choices, pre: !p.text }));
+      out.push(pickSpeech(r.choices));
       res.listen = true;
       return;
     }
@@ -2824,10 +2886,13 @@ function msgNext(p, out, res) {
   out.push(msgConfirmText(p));
   res.listen = true;
 }
+function pickSpeech(opts) {
+  return opts.length === 1 ? "\u0412 Telegram \u043D\u0430\u0448\u0451\u043B \xAB" + opts[0] + "\xBB. \u0415\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?" : "\u0412 Telegram \u043F\u043E\u0445\u043E\u0436\u0438\u0435: " + opts.map((x, i) => i + 1 + " \u2014 " + x).join(", ") + ". \u041A\u043E\u043C\u0443?";
+}
 function msgSure(p) {
   if (!p.to || !p.text) return false;
   if (p.reply) return true;
-  if (p.app === "telegram") return !!p.chosen;
+  if (p.app === "telegram") return p.chosen ? !!p.sure : true;
   if (!p.to.number || digitsOf(p.to.number).length < 7) return false;
   const h = p.to.heard;
   if (!h || normName(h) === normName(p.to.name)) return true;
@@ -2835,18 +2900,10 @@ function msgSure(p) {
   return !!(m[0] && m[0].s <= 0.35);
 }
 let msgJob = false, msgLast = "", msgLastP = null;
-const TGN_KEY = "gw_chatnames";
-function chatNames() {
-  try {
-    return JSON.parse(localStorage.getItem(TGN_KEY) || "{}");
-  } catch (e) {
-    return {};
-  }
-}
 function chatKey(p) {
   if (p.app === "telegram") {
-    const w = String(p.to.heard || p.to.name || "").trim().split(/\s+/).map(nameStem).filter(Boolean).join(" ");
-    return w ? "telegram:n:" + w : "";
+    const w = nameWords(p.to.heard || p.to.name || "").map(stemW).join(" ");
+    return w ? "telegram:w:" + w : "";
   }
   const d = digitsOf(p.to.number || "").slice(-10);
   return d ? p.app + ":" + d : "";
@@ -2883,7 +2940,7 @@ window.onMsgSent = async (ok, why, list, all) => {
   msgJob = false;
   vibrate(ok ? [40, 40, 40] : [120]);
   if (ok) {
-    if (msgLastP && msgLastP.chosen) chatRemember(msgLastP, msgLastP.chosen);
+    if (msgLastP && msgLastP.chosen && msgLastP.sure) chatRemember(msgLastP, msgLastP.chosen);
     if (msgLastP && msgLastP.readChat) {
       try {
         APP.inboxRead(msgLastP.app, msgLastP.readChat);
@@ -2895,13 +2952,18 @@ window.onMsgSent = async (ok, why, list, all) => {
   if (why === "unsure") return speakSeq(["\u041D\u0435 \u0443\u0432\u0435\u0440\u0435\u043D, \u0447\u0442\u043E \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435 \u0443\u0448\u043B\u043E: \u0432 \u0447\u0430\u0442\u0435 " + MSG_APP[(msgLastP || {}).app || "telegram"] + " \u044F \u0435\u0433\u043E \u043D\u0435 \u0443\u0432\u0438\u0434\u0435\u043B. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u043F\u043E\u0436\u0430\u043B\u0443\u0439\u0441\u0442\u0430."]);
   if (msgLastP && msgLastP.tries < 3) {
     if (msgLastP.app === "telegram" && (why === "nochat" || why === "choose")) {
-      const p = Object.assign({}, msgLastP, { chosen: "", tgDone: false });
-      const r = tgResolve(p);
-      if (r.exact && r.exact !== msgLastP.chosen) {
+      const p = Object.assign({}, msgLastP, { chosen: "", sure: false, tgDone: false });
+      const seenNow = [.../* @__PURE__ */ new Set([...Array.isArray(list) ? list : [], ...Array.isArray(all) ? all : []])].filter(tgGoodTitle);
+      const r = tgResolve(p, seenNow.length ? seenNow : void 0);
+      if (r.exact && r.sure && r.exact !== msgLastP.chosen) {
         p.chosen = r.exact;
+        p.sure = true;
         return msgRun((out, res) => msgSend(Object.assign(p, { step: "confirm" }), out, res));
       }
-      if (r.choices && r.choices.length > 1) list = r.choices, why = "choose";
+      if (r.choices && r.choices.length) {
+        list = r.choices;
+        why = "choose";
+      } else if (why === "choose") why = "nochat";
     }
     if (!msgLastP.cold && (why === "noinput" || why === "nosend" || why === "timeout" || !why || why === "nochat" && msgLastP.chosen)) {
       const p = Object.assign({}, msgLastP, { cold: true });
@@ -2913,8 +2975,9 @@ window.onMsgSent = async (ok, why, list, all) => {
     }
   }
   if (why === "choose" && msgLastP && Array.isArray(list) && list.length) {
+    list = list.slice(0, 5);
     setPending(Object.assign(msgLastP, { step: "pickchat", options: list }));
-    await speakSeq(["\u0412 " + MSG_APP[msgLastP.app] + " \u043D\u0430\u0448\u0451\u043B \u043F\u043E\u0445\u043E\u0436\u0438\u0435: " + list.map((x, i) => i + 1 + " \u2014 " + x).join(", ") + ". \u041A\u043E\u043C\u0443 \u043E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?"]);
+    await speakSeq([pickSpeech(list)]);
     if (pendingNow() && pending.step === "pickchat") startListening();
     return;
   }
@@ -3034,7 +3097,7 @@ function msgSend(p, out, res) {
     }
   }
   const cn = p.chosen || chatNameFor(p), tg = msgTargets(p);
-  msgLastP = { type: "msg", app: p.app, to: p.to, text: p.text, asked: 1, tries: (p.tries || 0) + 1, chosen: p.chosen || "", cold: !!p.cold, readChat: p.readChat || "" };
+  msgLastP = { type: "msg", app: p.app, to: p.to, text: p.text, asked: 1, tries: (p.tries || 0) + 1, chosen: p.chosen || "", sure: !!p.sure, cold: !!p.cold, readChat: p.readChat || "" };
   let r = "fail";
   try {
     r = APP.sendMsg4 ? APP.sendMsg4(pkg, intlNumber(p.to.number || ""), tg.names, tg.queries, p.text, ready, !!p.chosen) : APP.sendMsg3 ? APP.sendMsg3(pkg, intlNumber(p.to.number || ""), tg.names, tg.queries, p.text, ready) : APP.sendMsg2 ? APP.sendMsg2(pkg, intlNumber(p.to.number || ""), cn, p.text, ready) : APP.sendMsg(pkg, intlNumber(p.to.number), p.text, ready);
@@ -3083,7 +3146,11 @@ function msgAnswer(p, action, value, out, res) {
     p.reply = null;
     p.chosen = "";
     if (p.app === "telegram") {
-      p.to = { name: capWords(value), number: "", heard: value };
+      const sp = !p.text && value.split(/\s+/).length >= 2 ? tgSplit(value) : { nm: value, tx: "" };
+      p.to = { name: capWords(sp.nm), number: "", heard: sp.nm };
+      p.sure = false;
+      p.tgDone = false;
+      if (sp.tx) p.text = capFirst(sp.tx);
       return msgNext(p, out, res);
     }
     const r = msgResolve(value);
@@ -3113,23 +3180,30 @@ function msgAnswer(p, action, value, out, res) {
   if (action === "pickchat") {
     const opts = p.options || [];
     let v = value;
+    const lv = normName(v);
+    if (/^(нет|не то|не тот|не та|не он|не она|другой|другая|никому|никто)(\s|$)/.test(lv)) {
+      setPending(Object.assign(p, { step: "chatname" }));
+      out.push("\u041A\u0430\u043A \u043E\u043D \u043F\u043E\u0434\u043F\u0438\u0441\u0430\u043D \u0432 " + MSG_APP[p.app] + "?");
+      res.listen = true;
+      return;
+    }
+    if (opts.length === 1 && /^(да|ага|угу|верно|правильно|точно|ему|ей|давай|отправь|отправляй|yes|да да|конечно|первый|первая|первому)(\s|$)/.test(lv)) v = opts[0];
     if (v && !opts.includes(v)) {
       const i = /^\d+$/.test(v) ? +v - 1 : inboxMatch(v, opts.map((x) => ({ chat: x })));
       v = i >= 0 && i < opts.length ? opts[i] : "";
     }
     if (!v) {
       setPending(p);
-      out.push("\u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0438\u043C\u044F: " + opts.map((x, i) => i + 1 + " \u2014 " + x).join(", ") + ".");
+      out.push(opts.length === 1 ? "\u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u0434\u0430 \u0438\u043B\u0438 \u043D\u0435\u0442." : "\u0421\u043A\u0430\u0436\u0438\u0442\u0435 \u043D\u043E\u043C\u0435\u0440 \u0438\u043B\u0438 \u0438\u043C\u044F: " + opts.map((x, i) => i + 1 + " \u2014 " + x).join(", ") + ".");
       res.listen = true;
       return;
     }
-    chatRemember(p, v);
     p.chosen = v;
+    p.sure = true;
     if (p.pre || !p.text) {
       p.pre = false;
       return msgNext(p, out, res);
     }
-    out.push("\u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E: " + v + ".");
     return msgSend(Object.assign(p, { step: "confirm" }), out, res);
   }
   if (action === "chatname") {
@@ -3139,9 +3213,26 @@ function msgAnswer(p, action, value, out, res) {
       res.listen = true;
       return;
     }
-    const d = chatRemember(p, capFirst(value));
+    if (p.app === "telegram") {
+      const q = { app: "telegram", to: { name: capWords(value), number: "", heard: value } }, r = tgResolve(q);
+      if (r.exact && r.sure) {
+        p.chosen = r.exact;
+        p.sure = true;
+        return msgSend(Object.assign(p, { step: "confirm" }), out, res);
+      }
+      if (r.choices && r.choices.length) {
+        setPending(Object.assign(p, { step: "pickchat", options: r.choices }));
+        out.push(pickSpeech(r.choices));
+        res.listen = true;
+        return;
+      }
+      p.to = q.to;
+      p.chosen = "";
+      p.sure = false;
+      return msgSend(Object.assign(p, { step: "confirm" }), out, res);
+    }
     p.chosen = capFirst(value);
-    out.push((d ? "\u0417\u0430\u043F\u043E\u043C\u043D\u0438\u043B: " : "\u0418\u0449\u0443: ") + capFirst(value) + ". \u041E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u044E.");
+    out.push("\u0418\u0449\u0443: " + capFirst(value) + ".");
     return msgSend(Object.assign(p, { step: "confirm" }), out, res);
   }
   setPending(p);
@@ -3150,11 +3241,8 @@ function msgAnswer(p, action, value, out, res) {
 }
 function msgParseLocal(p, raw) {
   const t = normName(raw);
+  if (p.step === "pickchat") return /^(не надо|отмена|отмени|не отправляй|стоп|хватит)/.test(t) ? ["cancel", ""] : ["pickchat", raw];
   if (/^(нет|не надо|отмена|отмени|не отправляй|стоп|хватит)/.test(t)) return ["cancel", ""];
-  if (p.step === "pickchat") {
-    const i = inboxMatch(raw, (p.options || []).map((x) => ({ chat: x })));
-    return i >= 0 ? ["pickchat", p.options[i]] : ["pickchat", ""];
-  }
   if (p.step === "chatname") return ["chatname", raw.replace(/^\s*(?:(?:он|она|там|в телеграме)\s+)?(?:(?:подписан|записан|сохран)[а-яё]*\s+)?(?:как\s+)?/i, "").trim()];
   if (p.step === "app") return ["app", MSG_WA.test(t) ? "whatsapp" : MSG_TG.test(t) ? "telegram" : t];
   if (p.step === "to") return ["to", raw.replace(/^(?:отправь|кому|для|контакту)\s+/i, "")];
@@ -4067,8 +4155,7 @@ function localCalls(text) {
       let rest = raw.replace(/^\s*\S+\s*/, "").replace(/^(?:мне\s+)?(?:сообщени[а-яё]*|смс|sms|эсэмэс)\s*/i, "").replace(/^(?:в|во|через|по)\s+\S+\s*/i, (m0) => MSG_WA.test(normName(m0)) || MSG_TG.test(normName(m0)) ? "" : m0).trim();
       rest = rest.replace(new RegExp("(?:^|\\s)(?:\u0432|\u0432\u043E|\u0447\u0435\u0440\u0435\u0437|\u043F\u043E)\\s+(?:" + MSG_WA.source + "|" + MSG_TG.source + ")[\u0430-\u044F\u0451a-z]*", "i"), " ").replace(/\s+/g, " ").trim();
       if (app === "telegram" && rest) {
-        const w = rest.replace(/^(?:для|контакту)\s+/i, "").split(/\s+/), two = w.length >= 2 && /(ову|еву|ину|ыну|ому|ему|скому|цкому|ичу|овой|евой|иной)$/i.test(w[1]);
-        const nm = w.slice(0, two ? 2 : 1).join(" "), tx = w.slice(two ? 2 : 1).join(" ").replace(/^(?:что|чтобы)\s+/i, "");
+        const { nm, tx } = tgSplit(rest);
         return [{ name: "send_message", args: { app, to: nm, text: tx, _full: !tx } }];
       }
       const sp = rest ? msgSplit(normName(rest).replace(/^(?:для|контакту)\s+/, "")) : { to: null, text: "" };
@@ -4080,7 +4167,7 @@ function localCalls(text) {
       return [{ name: "send_message", args: { app, to: sp.to ? sp.to.name : "", text: text2, _full: !rest || !!(sp.to && !sp.text) } }];
     }
   }
-  if (p && p.type === "msg" && p.step === "to" && raw.trim().split(/\s+/).length >= 3 && !msgResolve(raw).c) {
+  if (p && p.type === "msg" && p.step === "to" && raw.trim().split(/\s+/).length >= 3 && (p.app === "telegram" ? /^(напиши|отправь|позвони|включи|открой|поставь|какая|какой|сколько|найди|расскажи)/i.test(raw.trim()) : !msgResolve(raw).c)) {
     setPending(null);
     p = null;
   }
@@ -4091,6 +4178,7 @@ function localCalls(text) {
     setPending(null);
     p = null;
   }
+  if (/(дай|выдай|настрой|проверь|включи|запроси|разреши)[а-яё]*\s+(все\s+|всё\s+)?(разрешени|доступ)/.test(t) || /^разрешить все$|^разреши все$/.test(t)) return [{ name: "permissions_setup", args: {} }];
   if (/(не\s+спрашивай|без\s+подтвержд|отправляй\s+сразу|не\s+переспрашивай)/.test(t) && /(отправ|сообщ|подтвержд|спрашивай)/.test(t)) return [{ name: "msg_confirm", args: { on: false } }];
   if (/(всегда\s+)?(спрашивай|переспрашивай|подтверждай)\s+(перед|прежде|когда)/.test(t) || /с\s+подтверждением/.test(t)) return [{ name: "msg_confirm", args: { on: true } }];
   if (/(обнови|загрузи|прочитай|синхронизируй|обновить)[а-яё]*\s+(мои\s+)?(контакт|список|чат)[а-яё]*\s+(в\s+|из\s+)?(телеграм|телеге|telegram)/.test(t)) return [{ name: "tg_scan", args: {} }];
@@ -4542,7 +4630,7 @@ function listenOffline() {
   APP.srStart(S.lang || "ru-RU", true);
 }
 const BACK_RE = /(верни|вернуть|вернём|верните|назад|обратно|предыдущ|прошл|прежн)/;
-const FAST = { msg_confirm: 1, tg_scan: 1, power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
+const FAST = { permissions_setup: 1, msg_confirm: 1, tg_scan: 1, power_saver: 1, set_level: 1, read_messages: 1, _inbox: 1, open_app: 1, change_look: 1, change_voice: 1, open_settings: 1, music: 1, device_status: 1, list_contacts: 1, review: 1, _review: 1, toggle_radio: 1 };
 function fastCalls(text) {
   const t = String(text || "").trim();
   if (!t || t.split(/\s+/).length > 6) return null;
@@ -4657,6 +4745,7 @@ const TOOLS = [{ functionDeclarations: [
       value: { type: "string", description: "\u0414\u043B\u044F app \u2014 whatsapp/telegram; \u0434\u043B\u044F to \u2014 \u0438\u043C\u044F \u0438\u043B\u0438 \u043D\u043E\u043C\u0435\u0440; \u0434\u043B\u044F text \u2014 \u043D\u043E\u0432\u044B\u0439 \u0442\u0435\u043A\u0441\u0442 \u0414\u041E\u0421\u041B\u041E\u0412\u041D\u041E \u0441 \u043F\u0443\u043D\u043A\u0442\u0443\u0430\u0446\u0438\u0435\u0439" }
     }, required: ["action"] }
   },
+  { name: "permissions_setup", description: "\u0417\u0430\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0443 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u0441\u0440\u0430\u0437\u0443 \u0432\u0441\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F (\u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D, \u043A\u0430\u043C\u0435\u0440\u0430, \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B, \u0437\u0432\u043E\u043D\u043A\u0438, \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F, \u0441\u043F\u0435\u0446\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u0438, \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u0444\u043E\u043D): \xAB\u0434\u0430\u0439 \u0432\u0441\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F\xBB, \xAB\u043D\u0430\u0441\u0442\u0440\u043E\u0439 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F\xBB." },
   { name: "msg_confirm", description: "\u0421\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0442\u044C \u043B\u0438 \xAB\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C?\xBB \u043F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E\u0439 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439: \xAB\u043D\u0435 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0439 \u043F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E\u0439\xBB (on=false), \xAB\u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0439 \u043F\u0435\u0440\u0435\u0434 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u043E\u0439\xBB (on=true).", parameters: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
   { name: "tg_scan", description: "\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C \u0441\u043F\u0438\u0441\u043E\u043A \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u043E\u0432 Telegram \u043D\u0430 \u0447\u0430\u0441\u0430\u0445: \xAB\u043E\u0431\u043D\u043E\u0432\u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B \u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C\u0430\xBB." },
   {
@@ -4842,7 +4931,7 @@ async function runTools(calls, heardText) {
     const a = c.args || {};
     try {
       if (contactTools(c, a, out, res)) continue;
-      if (reviewTools(c, a, out, res) || radioTools(c, a, out, res) || msgTools(c, a, out, res) || inboxTools(c, a, out, res) || levelTools(c, a, out, res) || saverTools(c, a, out, res) || tgScanTools(c, a, out, res)) continue;
+      if (reviewTools(c, a, out, res) || radioTools(c, a, out, res) || msgTools(c, a, out, res) || inboxTools(c, a, out, res) || levelTools(c, a, out, res) || saverTools(c, a, out, res) || tgScanTools(c, a, out, res) || permTools(c, a, out, res)) continue;
       if (c.name === "open_settings") openSet = true;
       else if (c.name === "web_search") {
         if (a.said_naidi === false || heardText && !/найд/i.test(heardText)) searchRejected = true;
@@ -7049,7 +7138,7 @@ $("sUpdate").onclick = async () => {
 };
 let permBusy = false;
 const DENIED_HELP = "\u0414\u043E\u0441\u0442\u0443\u043F \u0437\u0430\u043F\u0440\u0435\u0449\u0451\u043D. \u0412\u043A\u043B\u044E\u0447\u0438\u0442\u0435: \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0447\u0430\u0441\u043E\u0432 \u2192 \u041F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F \u2192 \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u2192 \u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u2192 \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D (\u0438\u043B\u0438 \u{1F512} \u0443 \u0430\u0434\u0440\u0435\u0441\u0430 \u2192 \u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F)";
-let micWaiters = [];
+let micWaiters = [], lastRtAsk = 0;
 window.onAndroidMic = (ok) => {
   const w = micWaiters;
   micWaiters = [];
@@ -7059,6 +7148,7 @@ async function requestMic() {
   var _a;
   if (APP) {
     if (APP.hasMic()) return { ok: true };
+    lastRtAsk = Date.now();
     const ok = await new Promise((res) => {
       micWaiters.push(res);
       APP.requestMic();
@@ -7103,6 +7193,7 @@ async function permAsk(fromTap) {
       P.classList.remove("open");
       setState("idle", IDLE_TEXT());
     }, 700);
+    if (APP && APP.permState) setTimeout(() => setupAll(false), 1200);
   } else if (fromTap || r.denied && await micPermState() === "denied") {
     P.classList.add("bad");
     T.textContent = r.msg;
@@ -7110,6 +7201,92 @@ async function permAsk(fromTap) {
   } else {
     T.textContent = "\u041D\u0430\u0436\u043C\u0438\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u0434\u0430\u0442\u044C \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D\u0443";
   }
+}
+const SPECIAL = [
+  ["a11y", "\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0441\u043B\u0443\u0436\u0431\u0443 \xABGemini \u2014 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439\xBB, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430\u0437\u0430\u0434."],
+  ["notif", "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 Gemini \u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F\u043C, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430\u0437\u0430\u0434."],
+  ["settings", "\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u0435 Gemini \u043C\u0435\u043D\u044F\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u043F\u043E\u0442\u043E\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u043D\u0430\u0437\u0430\u0434."],
+  ["battery", "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0420\u0430\u0437\u0440\u0435\u0448\u0438\u0442\u044C\xBB, \u0447\u0442\u043E\u0431\u044B \u044F \u0440\u0430\u0431\u043E\u0442\u0430\u043B \u0432 \u0444\u043E\u043D\u0435."]
+];
+const PERM_NAMES = { runtime: "\u043C\u0438\u043A\u0440\u043E\u0444\u043E\u043D, \u043A\u0430\u043C\u0435\u0440\u0430, \u0437\u0432\u043E\u043D\u043A\u0438 \u0438 \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u044B", a11y: "\u0441\u043B\u0443\u0436\u0431\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0439", notif: "\u0434\u043E\u0441\u0442\u0443\u043F \u043A \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F\u043C", settings: "\u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A", battery: "\u0440\u0430\u0431\u043E\u0442\u0430 \u0432 \u0444\u043E\u043D\u0435" };
+let setupQ = null;
+function permSt() {
+  try {
+    return JSON.parse(APP.permState());
+  } catch (e) {
+    return {};
+  }
+}
+function permMissing(st) {
+  const m = Object.keys(PERM_NAMES).filter((k) => st[k] === false);
+  return m.length ? "\u041D\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u043E: " + m.map((k) => PERM_NAMES[k]).join(", ") + "." : "\u0412\u0441\u0435 \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u044F \u0432\u044B\u0434\u0430\u043D\u044B.";
+}
+async function setupAll(manual) {
+  if (!APP || !APP.permState || setupQ) return false;
+  let st = permSt();
+  if (st.runtime === false && (manual || Date.now() - lastRtAsk > 6e4)) {
+    lastRtAsk = Date.now();
+    await new Promise((res) => {
+      micWaiters.push(res);
+      APP.askAll();
+      setTimeout(res, 4e4);
+    });
+    st = permSt();
+    try {
+      loadSysContacts();
+    } catch (e) {
+    }
+  }
+  const tries = JSON.parse(localStorage.getItem("gw_spec_tries") || "{}");
+  const todo = SPECIAL.filter(([k]) => st[k] === false && (manual || (tries[k] || 0) < 2));
+  if (!todo.length) {
+    if (manual) speakSeq([permMissing(st)]);
+    return true;
+  }
+  setupQ = { list: todo, manual };
+  setupNext();
+  return true;
+}
+async function setupNext() {
+  if (!setupQ) return;
+  const st = permSt();
+  while (setupQ.list.length && st[setupQ.list[0][0]] !== false) setupQ.list.shift();
+  const it = setupQ.list.shift();
+  if (!it) {
+    setupQ = null;
+    vibrate([40, 40, 40]);
+    speakSeq([permMissing(permSt())]);
+    return;
+  }
+  const tries = JSON.parse(localStorage.getItem("gw_spec_tries") || "{}");
+  tries[it[0]] = (tries[it[0]] || 0) + 1;
+  localStorage.setItem("gw_spec_tries", JSON.stringify(tries));
+  setState("idle", "\u{1F510} " + PERM_NAMES[it[0]]);
+  await speakSeq([it[1]]);
+  if (!setupQ) return;
+  setupQ.waiting = true;
+  try {
+    APP.openSpecial(it[0]);
+  } catch (e) {
+    setupQ.waiting = false;
+    setupNext();
+  }
+}
+window.onAppResume = () => {
+  if (setupQ && setupQ.waiting) {
+    setupQ.waiting = false;
+    setTimeout(setupNext, 700);
+  }
+};
+function permTools(c, a, out, res) {
+  if (c.name !== "permissions_setup") return false;
+  if (!APP || !APP.permState) {
+    out.push("\u042D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0438 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445.");
+    return true;
+  }
+  res.quiet = true;
+  setTimeout(() => setupAll(true), 300);
+  return true;
 }
 $("permBtn").onclick = () => permAsk(true);
 $("permSkip").onclick = () => {
@@ -7125,6 +7302,10 @@ $("sPerm").onclick = async () => {
   n.textContent = r.ok ? "\u2713 \u041C\u0438\u043A\u0440\u043E\u0444\u043E\u043D \u0440\u0430\u0437\u0440\u0435\u0448\u0451\u043D" : "\u274C " + r.msg;
   n.style.color = r.ok ? "#7ee2a0" : "#ff9a9a";
   if (r.ok) vibrate(40);
+  if (r.ok && APP && APP.permState) {
+    closeSettings();
+    setupAll(true);
+  }
 };
 window.androidBack = () => {
   if ($("settings").classList.contains("open")) {
@@ -7152,7 +7333,7 @@ if (APP && APP.voskState) {
   setTimeout(() => voskAuto(false), 6e3);
   addEventListener("online", () => setTimeout(() => voskAuto(false), 3e3));
 }
-if (APP && APP.requestContacts && !hasBook() && APP.hasMic && APP.hasMic() && !localStorage.getItem("gw_book_asked"))
+if (APP && APP.requestContacts && !APP.permState && !hasBook() && APP.hasMic && APP.hasMic() && !localStorage.getItem("gw_book_asked"))
   setTimeout(() => {
     localStorage.setItem("gw_book_asked", "1");
     APP.requestContacts();
