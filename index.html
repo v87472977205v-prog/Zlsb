@@ -327,7 +327,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v73</span></h2>
+    <h2>Настройки <span class="ver">v74</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -523,7 +523,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "73";
+const APP_VERSION = "74";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -2035,6 +2035,18 @@ function mergeChunks(chunks) {
     o += c.length;
   }
   return out;
+}
+function wavForGemini(wav) {
+  try {
+    if (!(wav && wav.length > 44 && wav[0] === 82 && wav[1] === 73)) return wav;
+    const dv = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+    if (dv.getUint32(24, true) !== 16e3 || dv.getUint16(34, true) !== 16) return wav;
+    const n = wav.length - 44 >> 1, f = new Float32Array(n);
+    for (let i = 0; i < n; i++) f[i] = dv.getInt16(44 + i * 2, true) / 32768;
+    return encodeWav(downsample(f, 16e3, 12e3), 12e3);
+  } catch (e) {
+    return wav;
+  }
 }
 function trimSilence(buf, rate) {
   const win = Math.floor(rate * 0.02), thr = 0.01;
@@ -7828,8 +7840,37 @@ function httpError(status, text) {
   e.status = status;
   return e;
 }
+let gzOk = window.CompressionStream && localStorage.getItem("gw_gz") !== "0";
+const gzCache = /* @__PURE__ */ new WeakMap();
+function gzBody(body) {
+  let p = gzCache.get(body);
+  if (!p) {
+    p = new Response(new Blob([JSON.stringify(body)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+    gzCache.set(body, p);
+  }
+  return p;
+}
 async function post(url, body, signal) {
   try {
+    if (gzOk) {
+      let blob = null;
+      try {
+        blob = await gzBody(body);
+      } catch (e) {
+        gzOk = false;
+      }
+      if (blob) {
+        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "Content-Encoding": "gzip" }, body: blob, signal });
+        if (r.status !== 400 && r.status !== 415) return r;
+        const t = await r.clone().text();
+        if (!/gzip|encoding|parse|invalid json|Invalid JSON/i.test(t)) return r;
+        gzOk = false;
+        try {
+          localStorage.setItem("gw_gz", "0");
+        } catch (e) {
+        }
+      }
+    }
     return await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   } catch (e) {
     if (e.name === "AbortError") throw e;
@@ -7967,7 +8008,7 @@ const noThink = (() => {
     return {};
   }
 })();
-const HEDGE_MS = 1300, MAX_PAR = 3;
+const HEDGE_MS = 1200, MAX_PAR = 2;
 function streamAnswer(audioB64, signal, onText, mime, onCall) {
   const now0 = Date.now(), models = modelQueue().filter((m) => !(busyUntil[m] > now0));
   return new Promise((resolve, reject) => {
@@ -7977,7 +8018,8 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
       e.busy = true;
       return reject(e);
     }
-    const ctrls = [];
+    const ctrls = [], bodies = {};
+    const bodyFor = (th) => bodies[th] || (bodies[th] = buildBody(audioB64, th, mime));
     const finish = (err) => {
       if (finished) return;
       finished = true;
@@ -8053,7 +8095,7 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
           try {
             await geminiStream(
               m,
-              buildBody(audioB64, withThinking, mime),
+              bodyFor(withThinking),
               ac.signal,
               (t) => {
                 got = true;
@@ -8118,12 +8160,11 @@ function streamAnswer(audioB64, signal, onText, mime, onCall) {
       timer = setTimeout(launch, HEDGE_MS);
     };
     launch();
-    if (models.length > 1) launch();
     setTimeout(() => {
       if (!winner && !finished) ctrls.forEach((c, i) => {
-        if (!c.signal.aborted && i < 2) statFail(models[i]);
+        if (!c.signal.aborted && i < 1) statFail(models[i]);
       });
-    }, 4e3);
+    }, 4500);
   });
 }
 const LIVE_MODEL = "models/gemini-4-live";
@@ -8261,6 +8302,7 @@ function startLive(text, signal) {
       }
     });
     if (sc.turnComplete) {
+      hd.complete = true;
       hd.done = true;
       close();
     }
@@ -8301,6 +8343,115 @@ function waitLiveT(hd, ms) {
     hd.wake = w;
   });
 }
+const sayMem = /* @__PURE__ */ new Map();
+let sayDb = null, sayIdx = {};
+try {
+  sayIdx = JSON.parse(localStorage.getItem("gw_say_idx") || "{}") || {};
+} catch (e) {
+  sayIdx = {};
+}
+const sayKey = (t) => (S.voice || "") + "|" + String(t).trim().toLowerCase().replace(/\s+/g, " ");
+function sayCacheable(t) {
+  t = String(t).trim();
+  return t.length >= 2 && t.length <= 70 && !/\d{1,2}:\d{2}/.test(t);
+}
+function sayOpen() {
+  if (sayDb) return sayDb;
+  sayDb = new Promise((res) => {
+    try {
+      const r = indexedDB.open("gw_say", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("a");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch (e) {
+      res(null);
+    }
+  });
+  return sayDb;
+}
+function sayCachePut(text, chunks) {
+  try {
+    let n = 0;
+    chunks.forEach((b) => n += b.length & ~1);
+    if (n < 4800 || n > 24e3 * 2 * 7) return;
+    const pcm = new Uint8Array(n);
+    let o = 0;
+    chunks.forEach((b) => {
+      const m = b.length & ~1;
+      pcm.set(b.subarray(0, m), o);
+      o += m;
+    });
+    const k = sayKey(text);
+    sayMem.set(k, pcm);
+    if (sayMem.size > 40) sayMem.delete(sayMem.keys().next().value);
+    sayIdx[k] = Date.now();
+    const ks = Object.keys(sayIdx);
+    let old = [];
+    if (ks.length > 150) {
+      old = ks.sort((a, b) => sayIdx[a] - sayIdx[b]).slice(0, ks.length - 150);
+      old.forEach((x) => delete sayIdx[x]);
+    }
+    localStorage.setItem("gw_say_idx", JSON.stringify(sayIdx));
+    if (window.indexedDB) sayOpen().then((db) => {
+      if (!db) return;
+      const tx = db.transaction("a", "readwrite"), st = tx.objectStore("a");
+      st.put(pcm, k);
+      old.forEach((x) => st.delete(x));
+    }).catch(() => {
+    });
+  } catch (e) {
+  }
+}
+function sayCacheGet(text) {
+  if (!sayCacheable(text)) return null;
+  const k = sayKey(text);
+  if (sayMem.has(k)) {
+    sayIdx[k] = Date.now();
+    return Promise.resolve(sayMem.get(k));
+  }
+  if (!sayIdx[k] || !window.indexedDB) return null;
+  return Promise.race([sayOpen().then((db) => db && new Promise((res) => {
+    try {
+      const r = db.transaction("a").objectStore("a").get(k);
+      r.onsuccess = () => {
+        const v = r.result;
+        if (v) {
+          sayMem.set(k, v);
+          sayIdx[k] = Date.now();
+        } else delete sayIdx[k];
+        res(v || null);
+      };
+      r.onerror = () => res(null);
+    } catch (e) {
+      res(null);
+    }
+  })), sleep(400).then(() => null)]);
+}
+async function playPcm(pcm, signal, caption, clock, hasMore) {
+  const c = getCtx(), n = pcm.length >> 1, buf = c.createBuffer(1, n, 24e3), ch = buf.getChannelData(0);
+  const dv = new DataView(pcm.buffer, pcm.byteOffset, n * 2);
+  for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.connect(outNode(c));
+  const at = Math.max(clock.next, c.currentTime + 0.03);
+  src.start(at);
+  clock.next = at + buf.duration;
+  signal.addEventListener("abort", () => {
+    try {
+      src.stop();
+    } catch (e) {
+    }
+  });
+  setState("speaking", caption);
+  setLevel(0.25);
+  lastTtsInfo = "Gemini Live (" + S.voice + "), \u0438\u0437 \u043F\u0430\u043C\u044F\u0442\u0438 \u2014 \u0431\u0435\u0437 \u0441\u0435\u0442\u0438";
+  while (!signal.aborted && c.currentTime < clock.next - 0.03) {
+    if (hasMore()) return;
+    await sleep(40);
+  }
+  setLevel(0);
+}
 async function playLive(hd, signal, caption, clock, hasMore) {
   clock = clock || { next: 0 };
   hasMore = hasMore || (() => false);
@@ -8314,7 +8465,7 @@ async function playLive(hd, signal, caption, clock, hasMore) {
     }
   }));
   let pend = [], pendDur = 0, started = clock.next > c.currentTime, dryAt = 0, pauses = 0;
-  const t0 = performance.now();
+  const t0 = performance.now(), keep = hd.text && sayCacheable(hd.text) ? [] : null;
   const flush = () => {
     if (!pend.length) return;
     let n = 0;
@@ -8345,6 +8496,7 @@ async function playLive(hd, signal, caption, clock, hasMore) {
     while (hd.chunks.length) {
       const b = hd.chunks.shift();
       pend.push(b);
+      keep && keep.push(b);
       pendDur += (b.length >> 1) / 24e3;
     }
     const ahead = clock.next - c.currentTime, now = performance.now();
@@ -8364,6 +8516,7 @@ async function playLive(hd, signal, caption, clock, hasMore) {
     if (signal.aborted || hd.done && !hd.chunks.length && !pend.length) break;
     await waitLiveT(hd, 60);
   }
+  if (keep && hd.complete && !signal.aborted) sayCachePut(hd.text, keep);
   lastTtsInfo = "Gemini Live (" + S.voice + ")" + (pauses ? ", \u043F\u0430\u0443\u0437 \u0438\u0437-\u0437\u0430 \u0441\u0435\u0442\u0438: " + pauses : "") + ", \u0437\u0430\u043F\u0430\u0441 " + (1 + 0.5 * Math.min(2, netBad)).toFixed(1) + " \u0441";
   netBad = pauses ? Math.min(3, netBad + pauses) : netBad * 0.7;
   try {
@@ -8468,6 +8621,7 @@ function liveAnswer(input, mime, signal, onIn) {
       }
     });
     if (sc.turnComplete) {
+      hd.complete = true;
       hd.done = true;
       close();
     }
@@ -8741,8 +8895,22 @@ function createSpeaker(signal, getCaption, onFirstSound) {
     if (useBrowser) {
       if (S.browserTts) lastTtsInfo = "\u0433\u043E\u043B\u043E\u0441 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430 (\u0432\u044B\u0431\u0440\u0430\u043D \u0432 \u2699)";
       queue.push(Promise.resolve({ text }));
-    } else if (liveBroken < Date.now() && window.WebSocket) queue.push(Promise.resolve({ live: startLive(text, signal), text }));
-    else queue.push(geminiTts(text, signal).then((r) => r && r.wav ? { wav: r.wav, text } : { buf: r, text }).catch((e) => {
+    } else if (sayCacheable(text) && (sayMem.has(sayKey(text)) || sayIdx[sayKey(text)] && window.indexedDB)) {
+      const t = text;
+      queue.push(Promise.resolve(sayCacheGet(t)).then((pcm) => {
+        if (pcm) return { pcm, text: t };
+        if (liveBroken < Date.now() && window.WebSocket) {
+          const hd = startLive(t, signal);
+          hd.text = t;
+          return { live: hd, text: t };
+        }
+        return { text: t };
+      }));
+    } else if (liveBroken < Date.now() && window.WebSocket) {
+      const hd = startLive(text, signal);
+      hd.text = text;
+      queue.push(Promise.resolve({ live: hd, text }));
+    } else queue.push(geminiTts(text, signal).then((r) => r && r.wav ? { wav: r.wav, text } : { buf: r, text }).catch((e) => {
       if (!signal.aborted) {
         console.warn("Gemini TTS \u043D\u0435 \u0441\u0440\u0430\u0431\u043E\u0442\u0430\u043B \u2192 \u0433\u043E\u043B\u043E\u0441 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0430:", e);
         useBrowser = true;
@@ -8762,6 +8930,14 @@ function createSpeaker(signal, getCaption, onFirstSound) {
       if (first) {
         first = false;
         onFirstSound && onFirstSound();
+      }
+      if (item.pcm) {
+        try {
+          await playPcm(item.pcm, signal, getCaption(), clock, () => queue.length > 0);
+          continue;
+        } catch (e) {
+          if (signal.aborted) break;
+        }
       }
       if (item.live) {
         try {
@@ -9182,6 +9358,7 @@ function dlDo(p, out, res) {
 }
 window.onClicks = (ok, why) => setTimeout(() => speakSeq([ok ? "\u0413\u043E\u0442\u043E\u0432\u043E, \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0442\u0451\u0440\u0442\u044B." : "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u0442\u0435\u0440\u0435\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0430\u043C\u043E\u043C\u0443. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, Chrome, \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u2014 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C\xBB."]), 600);
 const HELP = [
+  { v: 74, k: /скорост|быстр|заика|память голоса/, n: "\u0421\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0438 \u0433\u043E\u043B\u043E\u0441", t: "\u0421\u043A\u043E\u0440\u043E\u0441\u0442\u044C \u0438 \u0440\u043E\u0432\u043D\u044B\u0439 \u0433\u043E\u043B\u043E\u0441. \u0417\u0430\u043F\u0440\u043E\u0441 \u043A Gemini \u0442\u0435\u043F\u0435\u0440\u044C \u0441\u0436\u0438\u043C\u0430\u0435\u0442\u0441\u044F \u0438 \u0443\u0445\u043E\u0434\u0438\u0442 \u043F\u043E \u0441\u0435\u0442\u0438 \u0432 \u0442\u0440\u0438 \u0440\u0430\u0437\u0430 \u0431\u044B\u0441\u0442\u0440\u0435\u0435, \u0437\u0432\u0443\u043A \u0432\u043E\u043F\u0440\u043E\u0441\u0430 \u0441\u0442\u0430\u043B \u043B\u0435\u0433\u0447\u0435 \u043D\u0430 \u0447\u0435\u0442\u0432\u0435\u0440\u0442\u044C, \u0430 \u043C\u043E\u0434\u0435\u043B\u0438 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043C\u0435\u0448\u0430\u044E\u0442 \u0434\u0440\u0443\u0433 \u0434\u0440\u0443\u0433\u0443. \u041A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u0432\u0440\u043E\u0434\u0435 \xAB\u0412\u043A\u043B\u044E\u0447\u0430\u044E Wi-Fi\xBB \u0438\u043B\u0438 \xAB\u0413\u043E\u0442\u043E\u0432\u043E\xBB \u0447\u0430\u0441\u044B \u0437\u0430\u043F\u043E\u043C\u0438\u043D\u0430\u044E\u0442: \u0432 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0440\u0430\u0437 \u043E\u043D\u0438 \u0437\u0432\u0443\u0447\u0430\u0442 \u0441\u0440\u0430\u0437\u0443, \u0431\u0435\u0437 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u0438 \u0431\u0435\u0437 \u0437\u0430\u0438\u043A\u0430\u043D\u0438\u0439. \u0420\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043E\u0442\u043D\u0438\u043C\u0430\u0435\u0442 \u0441\u0438\u043B\u044B \u0443 \u0433\u043E\u043B\u043E\u0441\u0430." },
   { v: 73, k: /исправ|ошибк|баг/, n: "\u0418\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u044F", t: "\u0418\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u044F. \u041A\u043E\u043C\u0430\u043D\u0434\u044B \u0441 \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0435\u043C \xAB\u042D\u0445\u043E, \u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439\xBB \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u044E\u0442\u0441\u044F \u0441\u0440\u0430\u0437\u0443 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445. \xAB\u0421\u043C\u0435\u043D\u0438 \u0438\u043C\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430\xBB \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u0443\u0442\u0430\u0435\u0442\u0441\u044F \u0441\u043E \u0441\u043C\u0435\u043D\u043E\u0439 \u043C\u043E\u0435\u0433\u043E \u0438\u043C\u0435\u043D\u0438. \xAB\u0421\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043C\u044F\u0442\u0438\xBB \u043D\u0435 \u0441\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442 \u043D\u0430 \u043F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u0444\u0440\u0430\u0437\u044B. \u041A\u043E\u0433\u0434\u0430 \u0434\u0438\u043A\u0442\u0443\u0435\u0442\u0435 \u0448\u0430\u0433\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F \u0438\u043B\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u044F \u0436\u0434\u0443 \u043F\u0430\u0443\u0437\u0443 \u043F\u043E\u0434\u043E\u043B\u044C\u0448\u0435 \u0438 \u043D\u0435 \u043E\u0431\u0440\u044B\u0432\u0430\u044E \u043D\u0430 \u043F\u043E\u043B\u0443\u0441\u043B\u043E\u0432\u0435." },
   { v: 72, k: /сводк|доклад|статус|связ|wi|вайфай|интернет|утро/, n: "\u0421\u0432\u043E\u0434\u043A\u0430", t: "\u0421\u0432\u043E\u0434\u043A\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u0432\u043E\u0434\u043A\u0430\xBB, \xAB\u0434\u043E\u043A\u043B\u0430\u0434\xBB \u0438\u043B\u0438 \xAB\u0441\u0442\u0430\u0442\u0443\u0441\xBB. \u042F \u043D\u0430\u0437\u043E\u0432\u0443 \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0443, \u0437\u0430\u0440\u044F\u0434 \u0438 \u0441\u0432\u044F\u0437\u044C: \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D \u043B\u0438 Wi-Fi \u0438 \u0435\u0441\u0442\u044C \u043B\u0438 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442, \u0438\u043B\u0438 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442." },
   { v: 72, k: /памят|место|хранилищ|объем|объём/, n: "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438", t: "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043C\u044F\u0442\u0438\xBB \u0438\u043B\u0438 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0433\u043E \u043C\u0435\u0441\u0442\u0430\xBB. \u041D\u0430\u0437\u043E\u0432\u0443, \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E \u0438\u0437 \u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445, \u0438 \u043E\u043F\u0435\u0440\u0430\u0442\u0438\u0432\u043D\u0443\u044E \u043F\u0430\u043C\u044F\u0442\u044C." },
@@ -9954,7 +10131,7 @@ async function ask(wavBytes, mime, opts) {
     tSound = performance.now();
   });
   try {
-    await streamAnswer(mime === "text" ? wavBytes : toB64(wavBytes), ac.signal, (chunk) => {
+    await streamAnswer(mime === "text" ? wavBytes : toB64(mime === "audio/wav" ? wavForGemini(wavBytes) : wavBytes), ac.signal, (chunk) => {
       if (!tText) tText = performance.now();
       full += chunk;
       if (!firstPushed && !calls.length && (S.ttsSplit || S.browserTts)) {
@@ -10144,7 +10321,7 @@ async function ask(wavBytes, mime, opts) {
         }
         if (job === ac2) job = null;
         else return;
-        if (!opts.retried && performance.now() - t0 < 16e3) {
+        if (!opts.retried && performance.now() - t0 < 9e3) {
           Object.keys(busyUntil).forEach((k) => delete busyUntil[k]);
           setState("thinking", "Gemini \u0437\u0430\u043D\u044F\u0442, \u043F\u0440\u043E\u0431\u0443\u044E \u0435\u0449\u0451\u2026");
           return ask(wavBytes, mime, Object.assign({}, opts, { retried: true }));
