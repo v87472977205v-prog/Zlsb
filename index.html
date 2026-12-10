@@ -327,7 +327,7 @@
   <input id="fileRec" type="file" accept="audio/*" capture style="display:none">
 
   <div id="settings">
-    <h2>Настройки <span class="ver">v72</span></h2>
+    <h2>Настройки <span class="ver">v73</span></h2>
 
     <label for="sMode">Модель</label>
     <select id="sMode">
@@ -523,7 +523,7 @@ const MODES = {
 const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const ttsCooldown = {};
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
-const APP_VERSION = "72";
+const APP_VERSION = "73";
 const APK_B64 = "";
 const APP = window.AndroidApp || null;
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -1700,7 +1700,7 @@ function listenNative() {
       L.loudRun = 0;
       if (!L.heard) L.noise = L.noise * 0.95 + rms * 0.05;
     }
-    if (L.heard && now - L.lastVoice > CONFIG.SILENCE_MS && now - L.start > 1500) stopListening(true);
+    if (L.heard && now - L.lastVoice > silMs() && now - L.start > 1500) stopListening(true);
     else if (!L.heard && now - L.start > (L.convo ? 5e3 : CONFIG.NO_SPEECH_MS)) stopListening(true);
     else if (now - L.start > CONFIG.MAX_RECORD_SEC * 1e3) stopListening(true);
   }, 100);
@@ -1906,7 +1906,7 @@ async function startListening() {
       L.loudRun = 0;
       if (!L.heard) L.noise = L.noise * 0.95 + rms * 0.05;
     }
-    if (L.heard && now - L.lastVoice > CONFIG.SILENCE_MS && now - L.start > 1500) stopListening(true);
+    if (L.heard && now - L.lastVoice > silMs() && now - L.start > 1500) stopListening(true);
     else if (!L.heard && now - L.start > (L.convo ? 5e3 : CONFIG.NO_SPEECH_MS)) stopListening(true);
     else if (now - L.start > CONFIG.MAX_RECORD_SEC * 1e3) stopListening(true);
   };
@@ -2906,6 +2906,7 @@ function contactsContext() {
   if (p && p.type === "musicSource") hint = `
 \u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043E\u0442\u043A\u0443\u0434\u0430 \u0432\u043A\u043B\u044E\u0447\u0430\u0442\u044C \u043C\u0443\u0437\u044B\u043A\u0443 \u2014 \u0438\u0437 Spotify \u0438\u043B\u0438 \u0438\u0437 \u043E\u0431\u044B\u0447\u043D\u043E\u0433\u043E \u043F\u043B\u0435\u0435\u0440\u0430. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2192 music(action: "play", source: "spotify" \u0438\u043B\u0438 "player").`;
   if (p && p.type === "scen") hint = "\n\u0421\u0415\u0419\u0427\u0410\u0421: \u0441\u043E\u0437\u0434\u0430\u0451\u0442\u0441\u044F \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u0439" + (p.name ? " \xAB" + p.name + "\xBB" : "") + ". " + ({ name: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A \u0435\u0433\u043E \u043D\u0430\u0437\u0432\u0430\u0442\u044C.", steps: "\u0422\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A\u0438\u0435 \u043A\u043E\u043C\u0430\u043D\u0434\u044B \u0432 \u043D\u0435\u0433\u043E \u0432\u0445\u043E\u0434\u044F\u0442.", confirm: "\u0422\u044B \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u043B \u0448\u0430\u0433\u0438 \u0438 \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u043B\u0438 (\xAB\u0434\u0430\xBB \u2014 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C, \xAB\u043D\u0435\u0442\xBB \u2014 \u043E\u0442\u043C\u0435\u043D\u0430, \xAB\u0435\u0449\u0451 \u2026\xBB \u2014 \u0434\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043A\u043E\u043C\u0430\u043D\u0434\u044B)." }[p.step] || "") + " \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u041D\u0415 \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u0439 \u043A\u0430\u043A \u043A\u043E\u043C\u0430\u043D\u0434\u0443 \u2014 \u0432\u044B\u0437\u043E\u0432\u0438 scenario_answer(text: \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E, \u0447\u0442\u043E \u0441\u043A\u0430\u0437\u0430\u043B \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C).";
+  if (p && p.type === "rename") hint = "\n\u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u043A\u0430\u043A \u0442\u0435\u0431\u044F \u043D\u0430\u0437\u0432\u0430\u0442\u044C. \u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F \u2014 \u043D\u043E\u0432\u043E\u0435 \u0438\u043C\u044F \u2192 assistant_name(name: \u0438\u043C\u044F).";
   if (p && p.type === "dlclean") hint = "\n\u0421\u0415\u0419\u0427\u0410\u0421: \u0442\u044B \u0441\u043F\u0440\u043E\u0441\u0438\u043B, \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043B\u0438 \u0441\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B. \xAB\u0434\u0430\xBB / \xAB\u043D\u0435\u0442\xBB \u2192 scenario_answer(text: \u0434\u043E\u0441\u043B\u043E\u0432\u043D\u043E).";
   return "\u041A\u041E\u041D\u0422\u0410\u041A\u0422\u042B:\n" + list + hint;
 }
@@ -6540,10 +6541,19 @@ function multiSplit(raw) {
   return out;
 }
 function localCalls(text) {
-  if (NAME() !== "\u042D\u0445\u043E") {
-    const nm = normName(NAME());
-    const tx = String(text || "").trim();
-    if (nm && normName(tx).startsWith(nm + " ")) text = tx.slice(tx.toLowerCase().replace(/ё/g, "\u0435").indexOf(nm.split(" ").pop()) + nm.split(" ").pop().length).replace(/^[\s,.!:—–-]+/, "");
+  {
+    const tx = String(text || "").trim(), low = tx.toLowerCase().replace(/ё/g, "\u0435");
+    for (const nm of [normName(NAME()), "\u044D\u0445\u043E"]) {
+      if (!nm) continue;
+      const last = nm.split(" ").pop();
+      if (normName(tx).startsWith(nm + " ")) {
+        const rest = tx.slice(low.indexOf(last) + last.length).replace(/^[\s,.!:—–-]+/, "");
+        if (rest.split(/\s+/).length >= 1 && !/^(зовут|это)(\s|$)/.test(rest)) {
+          text = rest;
+          break;
+        }
+      }
+    }
   }
   const one = () => localCalls1(text), tt = String(text || "").trim();
   if (pendingNow() || /^(отправ|напиш|пошли|послать|скинь|черкни|позвон|набер|звони|найди|запомни|сохрани|добавь|удали|напомни)/i.test(tt)) return one();
@@ -7018,6 +7028,7 @@ function voskAuto(manual) {
   }
   return st;
 }
+const silMs = () => pendingNow() && /^(scen|msg|edit)$/.test(pending.type) ? 1400 : CONFIG.SILENCE_MS;
 var voskCache = null;
 function voskText(wav) {
   if (voskCache && voskCache.wav === wav) return voskCache.p;
@@ -9171,6 +9182,7 @@ function dlDo(p, out, res) {
 }
 window.onClicks = (ok, why) => setTimeout(() => speakSeq([ok ? "\u0413\u043E\u0442\u043E\u0432\u043E, \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0442\u0451\u0440\u0442\u044B." : "\u041D\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0441\u0442\u0435\u0440\u0435\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 Chrome \u0441\u0430\u043C\u043E\u043C\u0443. \u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438, \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u044F, Chrome, \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u2014 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C\xBB."]), 600);
 const HELP = [
+  { v: 73, k: /исправ|ошибк|баг/, n: "\u0418\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u044F", t: "\u0418\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u044F. \u041A\u043E\u043C\u0430\u043D\u0434\u044B \u0441 \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0435\u043C \xAB\u042D\u0445\u043E, \u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u0430\u0439\u0444\u0430\u0439\xBB \u0432\u044B\u043F\u043E\u043B\u043D\u044F\u044E\u0442\u0441\u044F \u0441\u0440\u0430\u0437\u0443 \u043D\u0430 \u0447\u0430\u0441\u0430\u0445. \xAB\u0421\u043C\u0435\u043D\u0438 \u0438\u043C\u044F \u043A\u043E\u043D\u0442\u0430\u043A\u0442\u0430\xBB \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u0443\u0442\u0430\u0435\u0442\u0441\u044F \u0441\u043E \u0441\u043C\u0435\u043D\u043E\u0439 \u043C\u043E\u0435\u0433\u043E \u0438\u043C\u0435\u043D\u0438. \xAB\u0421\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043C\u044F\u0442\u0438\xBB \u043D\u0435 \u0441\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442 \u043D\u0430 \u043F\u043E\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u0444\u0440\u0430\u0437\u044B. \u041A\u043E\u0433\u0434\u0430 \u0434\u0438\u043A\u0442\u0443\u0435\u0442\u0435 \u0448\u0430\u0433\u0438 \u0441\u0446\u0435\u043D\u0430\u0440\u0438\u044F \u0438\u043B\u0438 \u0441\u043E\u043E\u0431\u0449\u0435\u043D\u0438\u0435, \u044F \u0436\u0434\u0443 \u043F\u0430\u0443\u0437\u0443 \u043F\u043E\u0434\u043E\u043B\u044C\u0448\u0435 \u0438 \u043D\u0435 \u043E\u0431\u0440\u044B\u0432\u0430\u044E \u043D\u0430 \u043F\u043E\u043B\u0443\u0441\u043B\u043E\u0432\u0435." },
   { v: 72, k: /сводк|доклад|статус|связ|wi|вайфай|интернет|утро/, n: "\u0421\u0432\u043E\u0434\u043A\u0430", t: "\u0421\u0432\u043E\u0434\u043A\u0430. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u0432\u043E\u0434\u043A\u0430\xBB, \xAB\u0434\u043E\u043A\u043B\u0430\u0434\xBB \u0438\u043B\u0438 \xAB\u0441\u0442\u0430\u0442\u0443\u0441\xBB. \u042F \u043D\u0430\u0437\u043E\u0432\u0443 \u0432\u0440\u0435\u043C\u044F, \u043F\u043E\u0433\u043E\u0434\u0443, \u0437\u0430\u0440\u044F\u0434 \u0438 \u0441\u0432\u044F\u0437\u044C: \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0451\u043D \u043B\u0438 Wi-Fi \u0438 \u0435\u0441\u0442\u044C \u043B\u0438 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442, \u0438\u043B\u0438 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u044B\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442." },
   { v: 72, k: /памят|место|хранилищ|объем|объём/, n: "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438", t: "\u041E\u0431\u044A\u0451\u043C \u043F\u0430\u043C\u044F\u0442\u0438. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043F\u0430\u043C\u044F\u0442\u0438\xBB \u0438\u043B\u0438 \xAB\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E\u0433\u043E \u043C\u0435\u0441\u0442\u0430\xBB. \u041D\u0430\u0437\u043E\u0432\u0443, \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E \u0438\u0437 \u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445, \u0438 \u043E\u043F\u0435\u0440\u0430\u0442\u0438\u0432\u043D\u0443\u044E \u043F\u0430\u043C\u044F\u0442\u044C." },
   { v: 72, k: /имя|зовут|назови|переимен/, n: "\u0421\u0432\u043E\u0451 \u0438\u043C\u044F", t: "\u0421\u0432\u043E\u0451 \u0438\u043C\u044F. \u0421\u043A\u0430\u0436\u0438\u0442\u0435: \xAB\u0442\u0435\u0431\u044F \u0442\u0435\u043F\u0435\u0440\u044C \u0437\u043E\u0432\u0443\u0442 \u0410\u043B\u0438\u0441\u0430\xBB \u0438\u043B\u0438 \xAB\u0441\u043C\u0435\u043D\u0438 \u0438\u043C\u044F \u043D\u0430 \u0414\u0436\u0430\u0440\u0432\u0438\u0441\xBB. \u042F \u0431\u0443\u0434\u0443 \u0442\u0430\u043A \u0441\u0435\u0431\u044F \u043D\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u0438 \u043E\u0442\u043A\u043B\u0438\u043A\u0430\u0442\u044C\u0441\u044F \u043D\u0430 \u044D\u0442\u043E \u0438\u043C\u044F, \u0435\u0441\u043B\u0438 \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438. \xAB\u041A\u0430\u043A \u0442\u0435\u0431\u044F \u0437\u043E\u0432\u0443\u0442\xBB \u2014 \u043D\u0430\u0437\u043E\u0432\u0443 \u0438\u043C\u044F. \xAB\u0412\u0435\u0440\u043D\u0438 \u0438\u043C\u044F\xBB \u2014 \u0441\u043D\u043E\u0432\u0430 \u042D\u0445\u043E." },
@@ -9267,7 +9279,19 @@ function helpCalls(t) {
 }
 function localCalls67(t, raw, p) {
   if (p && p.type === "scen") return [{ name: "_scen", args: { text: raw } }];
-  if (p && p.type === "rename") return [{ name: "_rename", args: { text: raw } }];
+  if (p && p.type === "rename") {
+    let cmd = null;
+    try {
+      pending = null;
+      cmd = localCalls1(raw);
+    } catch (e) {
+    } finally {
+      pending = p;
+    }
+    if (t.split(" ").length <= 3 && !(cmd && cmd.length && cmd[0].name !== "_say")) return [{ name: "_rename", args: { text: raw } }];
+    setPending(null);
+    p = null;
+  }
   if (p && p.type === "dlclean") {
     if (SC_YES.test(t)) return [{ name: "_dl", args: { yes: true } }];
     if (SC_NO.test(t)) return [{ name: "_dl", args: { yes: false } }];
@@ -9305,12 +9329,12 @@ function localCalls67(t, raw, p) {
   }
   if (/^(включи |запусти |открой |режим |давай |будь )*(переводчик[а-я]*|режим[а-я]* перевод[а-я]*|переводи[а-я]*( с казахского| на казахский| с русского| на русский)*|казахский переводчик|синхронный перевод|перевод (с|на) казахск[а-я]*)$/.test(t)) return [{ name: "mode_switch", args: { what: "translator", on: true } }];
   if (/^(эхо )?(дай |сделай |скажи |озвучь |краткая |короткая |общая )?(сводк[аиу]|доклад|отчет|статус|обстановк[аиу])( обстановки| по часам| пожалуйста)?( эхо)?$/.test(t) || /^(эхо )?(доложи|доложи обстановку|докладывай|что по статусу|какой статус|статус часов)( эхо)?$/.test(t)) return [{ name: "good_morning", args: {} }];
-  if (/(сколько|какой|какая|скажи|покажи|проверь|объ[её]м)[а-я]* .*(памят|места|хранилищ)|^(память|свободное место|сколько места|сколько памяти)$|(свободн|занят|осталось)[а-я]* (памят|места)/.test(t) && !/(запомни|напомни|заметк)/.test(t)) return [{ name: "memory_info", args: {} }];
+  if (/(сколько|какой|какая|скажи|проверь|объ[её]м)[а-я]* (у меня |на часах |у часов |в часах |свободной |свободного |осталось )*(памят|хранилищ)|^(память|свободное место|сколько места|сколько памяти|объем памяти|объём памяти)( на часах| в часах| у часов)?$|(свободн|занят|осталось)[а-я]* (памят|места)( на часах| в часах| у часов)?$|^сколько (у меня )?(свободного |осталось )?места( на часах| в часах| осталось)?$/.test(t) && !/(запомни|напомни|заметк|рыб|человек|у людей|кратковрем|долговрем)/.test(t)) return [{ name: "memory_info", args: {} }];
   if (/^(как тебя зовут|как твое имя|как твоё имя|кто ты|твое имя|твоё имя)$/.test(t)) return [{ name: "assistant_name", args: { ask: true } }];
   if (/^(верни|вернуть|поставь) (свое |своё |старое |прежнее |обычное )?имя( обратно| эхо)?$|^(снова |опять )?будь эхо$|^(тебя )?(снова |опять )?зовут эхо$/.test(t)) return [{ name: "assistant_name", args: { name: "\u042D\u0445\u043E" } }];
   {
     const m = String(raw).trim().match(/^(?:эхо[,\s]+)?(?:тебя (?:теперь |отныне )?(?:зовут|будут звать)|теперь тебя зовут|теперь твое имя|теперь твоё имя|(?:поменяй|смени|измени|сменить|поменять|поменяем|давай поменяем) (?:своё |свое |твоё |твое |тебе )?имя(?: на)?|назови себя|называй себя|отзывайся на имя|я буду (?:звать|называть) тебя|я буду тебя (?:звать|называть)|отныне ты|твое новое имя|твоё новое имя)\s*[—–:-]?\s*(.*)$/i);
-    if (m) {
+    if (m && !/(контакт|номер|абонент|чат|у\s|васи|пети|мамы|папы)/i.test(m[1]) && !/(^|\s)на\s/i.test(m[1])) {
       const nm = m[1].replace(/[«»"“”„'.!?,]/g, "").trim();
       return [{ name: "assistant_name", args: nm && nm.split(/\s+/).length <= 2 ? { name: nm } : {} }];
     }
@@ -9663,7 +9687,7 @@ function renameTo(raw, out) {
   } catch (e) {
   }
   if (r.startsWith("unknown")) out.push("\u041D\u043E \u043E\u0444\u043B\u0430\u0439\u043D-\u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0437\u043D\u0430\u0435\u0442 \u0441\u043B\u043E\u0432\u0430 \xAB" + r.slice(8) + "\xBB, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043E\u0442\u043A\u043B\u0438\u043A\u0430\u0442\u044C\u0441\u044F \u044F \u0431\u0443\u0434\u0443 \u043D\u0430 \xAB" + prev + "\xBB. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0438\u043C\u044F \u043F\u043E\u043F\u0440\u043E\u0449\u0435.");
-  else if (r === "ok" || r === "novosk") out.push(wk ? "\u0422\u0435\u043F\u0435\u0440\u044C \u0437\u043E\u0432\u0438\u0442\u0435 \u043C\u0435\u043D\u044F: \xAB" + nm + "\xBB." : "\u0427\u0442\u043E\u0431\u044B \u044F \u043E\u0442\u043A\u043B\u0438\u043A\u0430\u043B\u0430\u0441\u044C \u043D\u0430 \u0438\u043C\u044F \u0431\u0435\u0437 \u043D\u0430\u0436\u0430\u0442\u0438\u044F, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438.");
+  else if ((r === "ok" || r === "novosk") && nm !== "\u042D\u0445\u043E") out.push(wk ? "\u0422\u0435\u043F\u0435\u0440\u044C \u0437\u043E\u0432\u0438\u0442\u0435 \u043C\u0435\u043D\u044F: \xAB" + nm + "\xBB." : "\u0427\u0442\u043E\u0431\u044B \u044F \u043E\u0442\u043A\u043B\u0438\u043A\u0430\u043B\u0430\u0441\u044C \u043D\u0430 \u0438\u043C\u044F \u0431\u0435\u0437 \u043D\u0430\u0436\u0430\u0442\u0438\u044F, \u0441\u043A\u0430\u0436\u0438\u0442\u0435: \u0432\u043A\u043B\u044E\u0447\u0438 \u0432\u044B\u0437\u043E\u0432 \u043F\u043E \u0438\u043C\u0435\u043D\u0438.");
   return true;
 }
 const TR_LANG = {
